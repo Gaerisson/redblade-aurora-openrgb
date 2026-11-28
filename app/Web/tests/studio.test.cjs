@@ -49,6 +49,25 @@ test('shortcut search finds localized recorder loops and mouse turbo instruction
   assert.ok(mouse.some(x=>x.group==='Turbo & game' && x.keys.includes('Volume')));
   assert.ok(findShortcuts('F9','fr').some(x=>x.description.includes('sauvegarde')));
 });
+test('shortcut search explains keyboard lock in both languages', () => {
+  const en=findShortcuts('keyboard lock','en');
+  const fr=findShortcuts('verrouillage clavier','fr');
+  for (const [rows, normal, shifted, blink, release] of [
+    [en,'Fn + L','Fn + Shift + L',/blink/i,/release all keys/i],
+    [fr,'Fn + L','Fn + Maj + L',/clignote/i,/relâcher toutes les touches/i]
+  ]) {
+    for (const keys of [normal, shifted]) {
+      const row=rows.find(x=>x.keys===keys);
+      assert.ok(row, `Missing ${keys}`);
+      assert.match(row.description,blink);
+      assert.match(row.description,release);
+    }
+  }
+  assert.match(en.find(x=>x.keys==='Fn + L').description,/red background/i);
+  assert.match(en.find(x=>x.keys==='Fn + Shift + L').description,/black background/i);
+  assert.match(fr.find(x=>x.keys==='Fn + L').description,/fond rouge/i);
+  assert.match(fr.find(x=>x.keys==='Fn + Maj + L').description,/fond noir/i);
+});
 test('linear and radial gradients respect selected geometry', () => {
  const {gradientColors}=require('../app.js'); const keys=[{led:0,x:0,y:0,w:1,h:1},{led:1,x:1,y:0,w:1,h:1},{led:2,x:2,y:0,w:1,h:1}];
  assert.deepEqual(gradientColors(keys,'linear','#000000','#ffffff',0).map(x=>x.color),['#000000','#808080','#ffffff']);

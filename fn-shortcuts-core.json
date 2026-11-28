@@ -273,6 +273,12 @@
       "key": "I",
       "symbol": "KC_TRNS",
       "code": 1
+    },
+    {
+      "row": 3,
+      "col": 9,
+      "key": "L",
+      "code": 1
     }
   ]
 }

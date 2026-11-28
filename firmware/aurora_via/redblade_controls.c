@@ -7,11 +7,16 @@
 #include "dynamic_keymap.h"
 #include "report.h"
 #include "host.h"
+#include "action_tapping.h"
 #include <string.h>
 
 _Static_assert(RB_GAME == 0x7E40 && RB_BOOT == 0x7E53, "VIA custom keycode ABI changed");
 _Static_assert(RB_TURBO_RATE == 0x7E58 && RB_TURBO_FASTER == 0x7E5B, "Game helper keycode ABI changed");
 _Static_assert(RB_CAPS_WORD == 0x7E61 && RB_ANTI_AFK == 0x7E62, "Movement helper keycode ABI changed");
+_Static_assert(RB_KEYBOARD_LOCK == 0x7E63, "Keyboard lock keycode ABI changed");
+enum { KEY_LOCK_ACTIVE=1, KEY_LOCK_DARK=2, KEY_LOCK_DRAIN=4, KEY_LOCK_LIT=8 };
+static uint8_t keyboard_lock_state;
+static host_driver_t *keyboard_lock_previous_driver;
 static bool game_mode, boot_armed, feedback_active;
 static bool recorder_rate_context;
 static bool caps_word, caps_weak;
@@ -49,11 +54,72 @@ void sn32f2xx_commit_color(int index);
 static uint8_t pending_key, consumed_releases[(MATRIX_ROWS * MATRIX_COLS + 7) / 8];
 static uint32_t turbo_edge_at, selection_started_at;
 static keypos_t trigger[3];
+static uint8_t lock_host_leds(void) {
+    return keyboard_lock_previous_driver && keyboard_lock_previous_driver->keyboard_leds ? keyboard_lock_previous_driver->keyboard_leds() : 0;
+}
+#ifdef RAW_ENABLE
+static void lock_raw_hid(uint8_t *data,uint8_t length) {
+    if (keyboard_lock_previous_driver && keyboard_lock_previous_driver->send_raw_hid) keyboard_lock_previous_driver->send_raw_hid(data,length);
+}
+#endif
+// Flash-only proxy. QMK reads but never modifies the installed driver table.
+// Keep RGB/configuration and host LED reads; suppress every host input report.
+static const host_driver_t keyboard_lock_driver={
+    .keyboard_leds=lock_host_leds,
+#ifdef RAW_ENABLE
+    .send_raw_hid=lock_raw_hid,
+#endif
+};
+bool redblade_keyboard_locked(void) { return (keyboard_lock_state & (KEY_LOCK_ACTIVE|KEY_LOCK_DRAIN))!=0; }
+static void keyboard_lock_clear_reports(void) {
+#ifndef NO_ACTION_ONESHOT
+    clear_oneshot_mods();clear_oneshot_locked_mods();reset_oneshot_layer();
+#endif
+    clear_keyboard();report_mouse_t mouse={0};host_mouse_send(&mouse);
+}
+static void keyboard_lock_reset(void) {
+    if (!keyboard_lock_state) return;
+    if (keyboard_lock_previous_driver && host_get_driver()==&keyboard_lock_driver) {
+        keyboard_lock_clear_reports();
+        host_set_driver(keyboard_lock_previous_driver);
+        keyboard_lock_clear_reports();
+    }
+    keyboard_lock_previous_driver=NULL;keyboard_lock_state=0;sn32f2xx_request_flush();
+}
+static void keyboard_unlock_begin(void) {
+    keyboard_lock_state=(keyboard_lock_state & ~KEY_LOCK_ACTIVE)|KEY_LOCK_DRAIN;
+    boot_started_at=timer_read32();
+}
+bool redblade_controls_pre_process(uint16_t keycode,keyrecord_t *record) {
+    (void)keycode;
+    if (keyboard_lock_state & KEY_LOCK_DRAIN) boot_started_at=timer_read32();
+    // Fixed physical recovery also works if the user remapped the Fn layer.
+    if ((keyboard_lock_state & KEY_LOCK_ACTIVE) && record->event.pressed &&
+        record->event.key.row==3 && record->event.key.col==9 && matrix_is_on(5,11)) {
+        keyboard_unlock_begin();return false;
+    }
+    return true;
+}
+static void keyboard_lock_task(void) {
+    if (keyboard_lock_state & KEY_LOCK_DRAIN) {
+        bool held=false;
+        for(uint8_t row=0;row<MATRIX_ROWS;++row) for(uint8_t col=0;col<MATRIX_COLS;++col) held |= matrix_is_on(row,col);
+        if (held) boot_started_at=timer_read32();
+        else if (timer_read32()-boot_started_at>=TAPPING_TERM) {
+            keyboard_lock_reset();rgb_matrix_update_pwm_buffers();return;
+        }
+    }
+    const uint8_t phase=(timer_read32()/250)&1 ? KEY_LOCK_LIT : 0;
+    if ((keyboard_lock_state & KEY_LOCK_LIT)!=phase) {
+        keyboard_lock_state=(keyboard_lock_state & ~KEY_LOCK_LIT)|phase;
+        sn32f2xx_request_flush();rgb_matrix_update_pwm_buffers();
+    }
+}
 // Shipped Fn shortcuts plus Fn itself. Flash-only: no EEPROM reads or new RAM
 // in the eight-LED rendering path. check_fn_map.py verifies this against VIA's
 // published default bindings and the pinned physical LED positions.
 static const uint8_t PROGMEM fn_shortcut_led_mask[] = {
-    0xFF,0x83,0xEF,0x00,0x12,0x79,0x02,0x31,0x02,0x00,0x00,0x00,0x6A,0x05
+    0xFF,0x83,0xEF,0x00,0x12,0x79,0x02,0x31,0x42,0x00,0x00,0x00,0x6A,0x05
 };
 _Static_assert(sizeof(fn_shortcut_led_mask) == (RGB_MATRIX_LED_COUNT + 7) / 8, "Fn LED mask size differs from the board");
 static bool any_turbo_enabled(void) {
@@ -186,6 +252,7 @@ static void game_set(bool enabled) {
     if (enabled) { redblade_recorder_stop(true); del_mods(MOD_MASK_GUI); del_weak_mods(MOD_MASK_GUI); send_keyboard_report(); }
 }
 void redblade_controls_init(void) {
+    keyboard_lock_reset();
     stop_automation(); game_mode = boot_armed = feedback_active = false;
     gpio_write_pin(LED_FN_PIN, true);
     redblade_recorder_init(); recorder_rate_context = false;
@@ -202,6 +269,7 @@ void redblade_controls_apply_config(void) {
     recorder_rate_context=!any_turbo_enabled() && redblade_config_feature(RB_MODULE_RECORDER);
 }
 void redblade_controls_suspend(void) {
+    keyboard_lock_reset();
     modifier_dim_set(0,0);
     boot_armed = feedback_active = game_mode = false; stop_automation(); trigger_held = 0;
     gpio_write_pin(LED_FN_PIN, true);
@@ -213,6 +281,7 @@ void redblade_controls_suspend(void) {
     media_held = 0;
 }
 void redblade_controls_task(bool fn_active) {
+    if (redblade_keyboard_locked()) { keyboard_lock_task();return; }
     if (feedback_active && feedback_started_at==UINT32_MAX && !redblade_store_busy()) {
         if (redblade_store_error()) feedback_active=false;
         else feedback_started_at=timer_read32();
@@ -264,6 +333,12 @@ void redblade_controls_task(bool fn_active) {
     }
 }
 bool redblade_controls_process(uint16_t keycode, keyrecord_t *record) {
+    if (redblade_keyboard_locked()) {
+        if ((keyboard_lock_state & KEY_LOCK_ACTIVE) && keycode==RB_KEYBOARD_LOCK && record->event.pressed) keyboard_unlock_begin();
+        // Lock entry clears temporary layers; only keep standard Fn balanced.
+        // Other releases must not trigger VIA TG/TT or other QMK actions.
+        return keycode==QK_MOMENTARY+1;
+    }
     const keypos_t pos = record->event.key;
     const bool valid_pos = pos.row < MATRIX_ROWS && pos.col < MATRIX_COLS;
     const uint8_t position = valid_pos ? pos.row * MATRIX_COLS + pos.col : 0;
@@ -329,7 +404,7 @@ bool redblade_controls_process(uint16_t keycode, keyrecord_t *record) {
     if (game_mode && (keycode == KC_LGUI || keycode == KC_RGUI ||
         (keycode >= QK_MODS && keycode <= QK_MODS_MAX && ((QK_MODS_GET_MODS(keycode) & 8) ||
         QK_MODS_GET_BASIC_KEYCODE(keycode) == KC_LGUI || QK_MODS_GET_BASIC_KEYCODE(keycode) == KC_RGUI)))) return false;
-    if (keycode < RB_GAME || keycode > RB_ANTI_AFK) {
+    if (keycode < RB_GAME || keycode > RB_KEYBOARD_LOCK) {
         if (record->event.pressed && keycode >= 4 && keycode <= 255) rate_direction = 0;
         if (record->event.pressed && caps_word) {
             caps_clear_shift();
@@ -364,6 +439,19 @@ bool redblade_controls_process(uint16_t keycode, keyrecord_t *record) {
         consumed_releases[position / 8] |= 1 << (position % 8);
     }
     switch (keycode) {
+        case RB_KEYBOARD_LOCK: {
+            host_driver_t *driver=host_get_driver();
+            if (!driver || driver==&keyboard_lock_driver) break;
+            stop_automation();boot_armed=feedback_active=false;trigger_held=0;
+            for(uint8_t i=0;i<3;++i) if((media_held & (1<<i)) && media[i].code) unregister_code(media[i].code);
+            media_held=0;memset(consumed_releases,0,sizeof(consumed_releases));
+            modifier_dim_set(0,0);keyboard_lock_clear_reports();layer_clear();
+            keyboard_lock_previous_driver=driver;
+            keyboard_lock_state=KEY_LOCK_ACTIVE | (shift ? KEY_LOCK_DARK : 0) | (((timer_read32()/250)&1) ? KEY_LOCK_LIT : 0);
+            host_set_driver((host_driver_t *)&keyboard_lock_driver);
+            sn32f2xx_request_flush();rgb_matrix_update_pwm_buffers();
+            break;
+        }
         case RB_CAPS_WORD: if (caps_word) caps_stop(); else caps_word=true; break;
         case RB_GAME: game_set(shift ? false : !game_mode); break;
         case RB_HOST: redblade_rgb_profile(RB_PROFILE_HOST); break;
@@ -446,6 +534,13 @@ static uint8_t modifier_kind(uint8_t index, uint8_t held) {
 }
 
 void redblade_controls_copy_frame(uint8_t *dst, const uint8_t *src) {
+    if (redblade_keyboard_locked()) {
+        for(uint8_t i=0;i<RGB_MATRIX_LED_COUNT;++i) {
+            dst[3*i]=i==70 ? ((keyboard_lock_state & KEY_LOCK_LIT) ? 255:0) : (keyboard_lock_state & KEY_LOCK_DARK) ? 0:64;
+            dst[3*i+1]=dst[3*i+2]=0;
+        }
+        return;
+    }
     if (!modifier_dim || !redblade_rgb_output_active()) {
         memcpy(dst,src,3*RGB_MATRIX_LED_COUNT);
         return;
@@ -477,6 +572,7 @@ bool redblade_controls_indicator(uint8_t index, bool fn_active, hsv_t *color) {
     // Neither focus nor slot/Caps hints may overwrite the edge-driven phase.
     if (turbo_key && (index==RB_LED_FN || index==turbo_led)) { *color=turbo_color();return true; }
     const bool hints=fn_active && shortcut_enabled(index);
+    if (hints && index==70) { *color=(hsv_t){0,255,128};return true; }
     if (fn_active && (off_fn || redblade_config_feature(RB_MODULE_FN_FOCUS)) && !hints) {
         *color = (hsv_t){0,0,0};
         return true;
@@ -575,6 +671,7 @@ bool redblade_controls_indicator(uint8_t index, bool fn_active, hsv_t *color) {
 }
 
 void redblade_controls_render(uint8_t led_min, uint8_t led_max, bool fn_active) {
+    if (redblade_keyboard_locked()) return; // Never overwrite the preserved raw frame with lock hints.
     // Standard effects read the current output state too; edge commits keep
     // the two Turbo pixels current between these general RGB frames.
     if (led_min==0) {

@@ -2,6 +2,14 @@
 
 All new release notes are written in English. Version 0.x is experimental; hardware validation is recorded separately from build and host-test results.
 
+## 0.16.0 - Full keyboard lock
+
+- **Fn + L** disables keyboard-generated host input with a red background. **Fn + Shift + L** selects black. L blinks red in both modes. Press physical **Fn + L** to unlock, then release every key before input resumes. This recovery chord remains available after VIA remapping.
+- Locking stops Turbo, Recorder and movement helpers, releases held keyboard/media/mouse reports and clears one-shot modifiers and temporary VIA layers, preserving configured default layers and the saved keymap. A flash-resident host-driver proxy suppresses keyboard/NKRO, mouse and consumer/system reports while preserving Raw HID and host LED reads. Deferred QMK output stays suppressed through the key-release/tapping drain.
+- Lock feedback overrides ordinary RGB Off, zero master, Aurora and native effects; USB suspend still blanks the keyboard and clears the runtime lock. It is not saved to a profile or automatically resumed.
+- Studio upgrades add Fn+L only to an empty/transparent Fn-layer cell; custom bindings, other layers and macros remain intact. Bilingual searchable help, the Fn explorer and embedded shortcut PNG/SVG maps include the new command.
+- Full and Studio are 0.16.0; Core 0.12.1 and its published BIN remain unchanged. No profile schema, input polling, PWM clock or scan interrupt change. Hardware acceptance is recorded separately from automated tests.
+
 ## 0.15.0 - Maximum modifier highlights
 
 - Studio adds **Maximum highlight intensity** for physical Ctrl, Shift and Alt highlights. Enabled, their non-black colors use value 255 before the existing master/output limits; disabled, the previous palette-dependent levels remain. Fn hints, helper/status cues and general host colors are unaffected. Existing profiles default to disabled.

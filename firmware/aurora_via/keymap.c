@@ -72,7 +72,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 
         _______, RB_REC_1,RB_REC_2,RB_REC_3,_______, _______, _______, _______, _______, _______, _______, _______, _______, RB_LIGHT_TOGGLE, _______, _______, RB_BRIGHTER, _______, _______, _______, RB_TURBO_SLOWER,
         _______, _______, RB_AUTO_W,RB_TURBO_E,RB_TURBO_RATE,RB_TURBO_SELECT,_______,_______,RB_ANTI_AFK,_______,_______,_______,_______,             _______, _______, RB_DIMMER,  _______, _______, _______, RB_TURBO_FASTER,
-        RB_CAPS_WORD, _______, _______, _______, RB_TURBO_F,_______,_______,_______,_______,_______,_______,_______,_______, _______,                                       _______, _______, _______,
+        RB_CAPS_WORD, _______, _______, _______, RB_TURBO_F,_______,_______,_______,_______,RB_KEYBOARD_LOCK,_______,_______,_______, _______,                                       _______, _______, _______,
         _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______,          _______,             _______,             _______, _______, _______, _______,
         _______, RB_GAME, _______,                            RB_TURBO_SPACE,                    _______, RB_GAME, _______, _______,    RB_DIMMER,_______,RB_BRIGHTER, _______, _______
     ),
@@ -113,6 +113,10 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     // or light the dedicated Windows indicator while the bus is inactive.
     if (!usb_lighting.active) return true;
     return redblade_controls_process(keycode, record);
+}
+
+bool pre_process_record_user(uint16_t keycode,keyrecord_t *record) {
+    return !usb_lighting.active || redblade_controls_pre_process(keycode,record);
 }
 
 void housekeeping_task_user(void) {

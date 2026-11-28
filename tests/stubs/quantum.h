@@ -49,6 +49,7 @@ typedef struct {
 } led_config_t;
 extern led_config_t g_led_config;
 bool rgb_matrix_is_enabled(void);
+void rgb_matrix_update_pwm_buffers(void);
 uint8_t rgb_matrix_get_mode(void);
 uint8_t rgb_matrix_get_speed(void);
 uint8_t rgb_matrix_get_hue(void);
@@ -72,6 +73,12 @@ void send_keyboard_report(void);
 void register_code(uint8_t code);
 void unregister_code(uint8_t code);
 void reset_keyboard(void);
+void clear_keyboard(void);
+void layer_clear(void);
+void clear_oneshot_mods(void);
+void clear_oneshot_locked_mods(void);
+void reset_oneshot_layer(void);
+bool matrix_is_on(uint8_t row,uint8_t col);
 bool is_key_pressed(uint8_t key);
 uint16_t dynamic_keymap_get_keycode(uint8_t layer, uint8_t row, uint8_t col);
 

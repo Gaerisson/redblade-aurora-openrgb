@@ -5,9 +5,13 @@
 **Full 0.10 preview:** Fn + Caps toggles optional Caps Word (AZERTY or QWERTY); it is off by default. Optional automatic safety stops generated helpers and Recorder playback after 5–120 seconds (default 30), without stopping recording capture or erasing slots. This feature is off by default.
 
 
-Default firmware **0.8.1**, Red Blade Full Size ISO. Fn is between Right Windows and Right Ctrl. Numbers 1/2/3 below mean the **top number row**; −/+ mean the **numpad**.
+Default firmware **Full 0.16**, Red Blade Full Size ISO. Fn is between Right Windows and Right Ctrl. Numbers 1/2/3 below mean the **top number row**; −/+ mean the **numpad**.
 
 ![Categorized shortcut map](assets/shortcuts.png)
+
+## Full keyboard lock (Full 0.16)
+
+**Fn + L** locks all keyboard input with a red background; **Fn + Shift + L** uses a black background. L blinks red in both modes. To unlock, press the physical **Fn + L**, even if VIA has remapped it, then release all keys before typing resumes. Locking stops automation and held inputs, clears temporary VIA layers and returns to the configured default layer(s), without changing the saved keymap. The lock is temporary: USB suspend or reset clears it, and suspend also turns the lights off. This is a cleaning aid, not a security boundary.
 
 ## 1. Recorder — three temporary slots
 
@@ -138,4 +142,4 @@ python tools/install-fn-layer.py
 python tools/install-fn-layer.py --apply --backup C:\private-path\before-redblade-plus.json
 ```
 
-Applying requires Full 0.13.0+, makes a complete private VIA backup before any write, installs **35 bindings** and explicitly clears the **3 removed Fn commands** (Up, Down, Enter), verifies writes and attempts rollback after errors. Base keys, VIA macros and other Fn cells are retained. RAM recordings are not VIA macros and are not part of the backup. Keep backups private.
+Applying requires Full 0.16.0+, makes a complete private VIA backup before any write, installs **36 bindings** and explicitly clears the **3 removed Fn commands** (Up, Down, Enter), verifies writes and attempts rollback after errors. Base keys, VIA macros and other Fn cells are retained. RAM recordings are not VIA macros and are not part of the backup. Keep backups private.

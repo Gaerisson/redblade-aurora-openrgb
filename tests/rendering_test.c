@@ -22,7 +22,7 @@ static unsigned red_center(void) {
 }
 static bool fn_key(unsigned i) {
     // Factory shortcut positions, including the new anti-AFK key and Fn.
-    const uint8_t keys[]={0,1,2,3,4,5,6,7,8,9,15,16,17,18,19,21,22,23,33,36,40,43,44,45,46,49,56,60,65,97,99,101,102,104,106};
+    const uint8_t keys[]={0,1,2,3,4,5,6,7,8,9,15,16,17,18,19,21,22,23,33,36,40,43,44,45,46,49,56,60,65,70,97,99,101,102,104,106};
     for (unsigned k=0;k<sizeof(keys);++k) if (keys[k]==i) return true;
     return false;
 }
@@ -41,7 +41,7 @@ static void assert_fn_focus(void) {
         expected_lit+=expected;
     }
     assert(lit==expected_lit);
-    if(!usage)assert(lit==35);
+    if(!usage)assert(lit==36);
 }
 int main(void) {
     redblade_rgb_init(true); redblade_controls_init();

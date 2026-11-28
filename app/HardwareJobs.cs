@@ -430,6 +430,9 @@ internal sealed class ViaBackup
         const int fnIdle=(6*21+2*21+8)*2;
         if(!core&&previous<new Version(0,13,0)&&target>=new Version(0,13,0)&&Layers>=2&&copy.Keymap.Length>fnIdle+1&&copy.Keymap[fnIdle]==0&&copy.Keymap[fnIdle+1]<=1)
         {copy.Keymap[fnIdle]=0x7e;copy.Keymap[fnIdle+1]=0x62;}
+        const int fnLock=(6*21+3*21+9)*2;
+        if(!core&&previous<new Version(0,16,0)&&target>=new Version(0,16,0)&&Layers>=2&&copy.Keymap.Length>fnLock+1&&copy.Keymap[fnLock]==0&&copy.Keymap[fnLock+1]<=1)
+        {copy.Keymap[fnLock]=0x7e;copy.Keymap[fnLock+1]=0x63;}
         return copy;
     }
     static async Task<byte[]> ReadBuffer(IHidTransport hid,byte command,int size,CancellationToken cancel)

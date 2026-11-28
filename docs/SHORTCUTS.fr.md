@@ -5,9 +5,13 @@
 **Full 0.10 en aperçu :** Fn + Verr. Maj active ou désactive Caps Word (AZERTY ou QWERTY), désactivé par défaut. Le délai de sécurité optionnel arrête les fonctions automatiques et la lecture Recorder après 5 à 120 secondes (30 par défaut), sans interrompre la capture ni effacer les séquences. Il est désactivé par défaut.
 
 
-Firmware **0.8.1**, Red Blade Full Size ISO. Fn est entre Windows droite et Ctrl droit. **1/2/3 désigne la rangée de chiffres au-dessus des lettres** ; **−/+ désigne le pavé numérique**.
+Firmware **Full 0.16**, Red Blade Full Size ISO. Fn est entre Windows droite et Ctrl droit. **1/2/3 désigne la rangée de chiffres au-dessus des lettres** ; **−/+ désigne le pavé numérique**.
 
 ![Raccourcis classés par fonction](assets/shortcuts.fr.png)
+
+## Verrouillage complet du clavier (Full 0.16)
+
+**Fn + L** verrouille toutes les entrées du clavier sur fond rouge ; **Fn + Maj + L** utilise un fond noir. Dans les deux cas, L clignote en rouge. Pour déverrouiller, appuie sur **Fn + L physique**, même si VIA a modifié son affectation, puis relâche toutes les touches avant de reprendre la saisie. Le verrouillage arrête les automatismes et les entrées maintenues, efface les couches VIA temporaires et revient aux couches par défaut, sans modifier le mappage enregistré. Il est temporaire : la veille USB ou une réinitialisation l’efface ; la veille éteint aussi les lumières. Ce mode facilite le nettoyage, ce n’est pas une protection de sécurité.
 
 ## 1. Recorder — trois emplacements temporaires
 
@@ -131,4 +135,4 @@ Calculatrice/Fn/slot actif respirent en rouge pendant l’enregistrement, vert p
 
 ## Mise à jour du calque VIA
 
-Fermer OpenRGB, Aurora et VIA puis utiliser l’[installateur avec sauvegarde privée](SHORTCUTS.md#upgrading-an-existing-via-layer). Il demande Full 0.13.0, installe **35 commandes**, efface explicitement les **3 anciens raccourcis** Haut/Bas/Entrée et vérifie les écritures avec tentative de retour arrière en cas d’erreur. Les touches de base, les macros VIA et les autres affectations Fn sont conservées. Les slots Recorder sont distincts des macros VIA et ne figurent pas dans la sauvegarde.
+Fermer OpenRGB, Aurora et VIA puis utiliser l’[installateur avec sauvegarde privée](SHORTCUTS.md#upgrading-an-existing-via-layer). Il demande Full 0.16.0, installe **36 commandes**, efface explicitement les **3 anciens raccourcis** Haut/Bas/Entrée et vérifie les écritures avec tentative de retour arrière en cas d’erreur. Les touches de base, les macros VIA et les autres affectations Fn sont conservées. Les slots Recorder sont distincts des macros VIA et ne figurent pas dans la sauvegarde.

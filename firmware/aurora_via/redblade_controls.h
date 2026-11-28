@@ -11,11 +11,13 @@ enum redblade_keycodes {
     RB_PROFILE_NEXT, RB_PROFILE_PREV, RB_SAVE, RB_BOOT,
     RB_TURBO_E, RB_TURBO_F, RB_TURBO_SPACE, RB_AUTO_W, RB_TURBO_RATE,
     RB_TURBO_SELECT, RB_TURBO_SLOWER, RB_TURBO_FASTER, RB_GUIDE,
-    RB_REC_ARM, RB_REC_1, RB_REC_2, RB_REC_3, RB_CAPS_WORD, RB_ANTI_AFK
+    RB_REC_ARM, RB_REC_1, RB_REC_2, RB_REC_3, RB_CAPS_WORD, RB_ANTI_AFK, RB_KEYBOARD_LOCK
 };
 enum redblade_game_leds { RB_LED_W = 43, RB_LED_E = 44, RB_LED_R = 45, RB_LED_T = 46, RB_LED_F = 65, RB_LED_SPACE = 99, RB_LED_FN = 102, RB_LED_MINUS = 40, RB_LED_PLUS = 60, RB_LED_LGUI = 97, RB_LED_RGUI = 101, RB_LED_CAPS = 61, RB_LED_LSHIFT = 78, RB_LED_RSHIFT = 90, RB_LED_NUM = 37, RB_LED_SCROLL = 14 };
 
 void redblade_controls_init(void);
+bool redblade_keyboard_locked(void);
+bool redblade_controls_pre_process(uint16_t keycode, keyrecord_t *record);
 void redblade_controls_apply_config(void);
 bool redblade_controls_process(uint16_t keycode, keyrecord_t *record);
 void redblade_controls_task(bool fn_active);

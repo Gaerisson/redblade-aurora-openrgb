@@ -87,6 +87,16 @@ def prepare(qmk, edition='full'):
     fixture=root/'tests/upstream/sn32f2xx.c'
     if fixture.read_text(encoding='utf-8') != original:
         raise SystemExit('Sonix interrupt-test fixture differs from the pinned upstream driver')
+    for header in ('action_code.h', 'modifiers.h'):
+        upstream = subprocess.check_output(['git', '-C', str(qmk), 'show', 'HEAD:quantum/' + header]).decode('utf-8')
+        if (root/'tests/upstream'/header).read_text(encoding='utf-8') != upstream:
+            raise SystemExit(f'QMK action-test fixture {header} differs from the pinned source')
+    action = subprocess.check_output(['git', '-C', str(qmk), 'show', 'HEAD:quantum/action.c']).decode('utf-8')
+    start = action.index('        case ACT_LAYER:')
+    end = action.index('#endif // NO_ACTION_LAYER', start)
+    cases = (root/'tests/upstream/layer_actions.inc').read_text(encoding='utf-8').split('// Unmodified resolved layer-action cases from pinned quantum/action.c.\n', 1)
+    if len(cases) != 2 or cases[1] != action[start:end]:
+        raise SystemExit('QMK layer-action test cases differ from the pinned source')
     if text not in (original, patched_driver(original, fast=False, dim=False), patched_driver(original, dim=False), patched_driver(original, legacy_dim=True), expected):
         raise SystemExit('Unexpected local Sonix driver changes; refusing to overwrite them')
     if text != expected:

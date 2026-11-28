@@ -8,9 +8,9 @@
   "qmk_commit": "62973ee48a976c6f7cc6d4f7b198bd48a2fdfe60",
   "toolchain": "arm-none-eabi-gcc (crosstool-NG 1.27.0.82_7f9d704 - qmk/qmk_toolchains @ a55a2b0) 15.2.0",
   "binary_bytes": 65536,
-  "sha256": "3d7466fa978ff51a7716a059d03d49c862cb457e1ef1f5b3ce26ac3db53e2377",
-  "ram_bytes_including_reserved_stacks": 8120,
-  "ram_remaining_bytes": 72,
+  "sha256": "3bf441e10eb79562171c9c9f928f036bcd670a1b8e8ad384df4665f9bbecd29d",
+  "ram_bytes_including_reserved_stacks": 8128,
+  "ram_remaining_bytes": 64,
   "keyboard_usb_poll_interval_ms": 1,
   "shared_timer_clock_hz": 720896,
   "rgb_process_leds_per_task": 8,
@@ -18,7 +18,7 @@
   "via_layers": 3,
   "protocol_host_tests": "passed",
   "hardware_latency_measured": false,
-  "release": "v0.15.0",
+  "release": "v0.16.0",
   "hardware_validation": null,
   "rgb_data_timeout_ms": 5000,
   "boot_animation_ms": 2000,
@@ -40,9 +40,9 @@
   },
   "usb_state_policy": "off_unless_configured",
   "project": "RedBlade+",
-  "fn_bindings": 34,
+  "fn_bindings": 36,
   "controls_host_tests": "passed",
-  "python_tool_tests": 14,
+  "python_tool_tests": 15,
   "audit": "docs/AUDIT.md",
   "saved_preferences": {
     "action": "Fn+F9 saves live mode/master/lighting flags in the active profile; Studio saves four complete profiles",
@@ -115,7 +115,7 @@
   "bootloader_shortcut": "Fn+Esc held for 2000 ms; Shift optional; short press stops helpers/unlocks",
   "native_benchmark": {
     "physical_key_latency_measured": false,
-    "sha256": "6d0c8a161d522406e5c53ea4a6a788d441f6d48467ef18404ab48143613b0a5a",
+    "sha256": "5f976e3235641def5d784857517b1f8ef5f637397ca3cf67221903e886d3802c",
     "file": "redblade-plus-benchmark-windows.exe"
   },
   "fn_rgb_status": {
@@ -375,5 +375,30 @@
     "scope": "physical Ctrl/Shift/Alt highlights under existing HighlightMode; not Fn/status/Turbo or general host colors",
     "electrical_overdrive": false,
     "physical_validation": null
+  },
+  "keyboard_input_lock": {
+    "shortcut": "Fn+L",
+    "dark_shortcut": "Fn+Shift+L",
+    "unlock": "Fn+L then release all keys",
+    "scope": "keyboard/NKRO/mouse/consumer/system host reports; Raw HID and host LED reads stay available",
+    "background_red_value": 64,
+    "blink_led": 70,
+    "blink_half_period_ms": 250,
+    "blink_red_value": 255,
+    "runtime_only": true,
+    "suspend_clears": true,
+    "physical_unlock_recovery": {
+      "fn": [
+        5,
+        11
+      ],
+      "l": [
+        3,
+        9
+      ]
+    },
+    "physical_validation": null,
+    "temporary_layers_cleared": true,
+    "default_layers_preserved": true
   }
 }

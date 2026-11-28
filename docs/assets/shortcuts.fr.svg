@@ -157,7 +157,7 @@
 <text x="834.2" y="571.8" class="key">J</text>
 <rect x="882.8" y="536.2" width="81" height="57" rx="7" fill="#202127" stroke="#3d3d45" stroke-width="2"/>
 <text x="923.2" y="571.8" class="key">K</text>
-<rect x="971.8" y="536.2" width="81" height="57" rx="7" fill="#202127" stroke="#3d3d45" stroke-width="2"/>
+<rect x="971.8" y="536.2" width="81" height="57" rx="7" fill="#28262c" stroke="#f35465" stroke-width="2"/>
 <text x="1012.2" y="571.8" class="key">L</text>
 <rect x="1060.8" y="536.2" width="81" height="57" rx="7" fill="#202127" stroke="#3d3d45" stroke-width="2"/>
 <text x="1101.2" y="571.8" class="key">M</text>
@@ -241,7 +241,7 @@
 <rect x="96" y="893" width="20" height="20" rx="10" fill="#41d6df" stroke="none" stroke-width="2"/>
 <text x="127" y="911" class="small">Cyan : Fn / enregistreur</text>
 <rect x="646" y="893" width="20" height="20" rx="10" fill="#f35465" stroke="none" stroke-width="2"/>
-<text x="677" y="911" class="small">Rouge : Turbo</text>
+<text x="677" y="911" class="small">Rouge : Turbo / verrou</text>
 <rect x="1196" y="893" width="20" height="20" rx="10" fill="#65d995" stroke="none" stroke-width="2"/>
 <text x="1227" y="911" class="small">Vert : jeu / options</text>
 <rect x="1746" y="893" width="20" height="20" rx="10" fill="#e5a34d" stroke="none" stroke-width="2"/>
@@ -342,6 +342,7 @@
 <text x="1220" y="2278" class="small">Activer ou arrêter le maintien avant.</text>
 <text x="1220" y="2331" class="body" fill="#f2f1f4" style="fill:#f2f1f4">Fn + I</text>
 <text x="1220" y="2361" class="small">Anti-AFK : souris + brefs Z/S après 30 s sans activité ; frappe pour arrêter.</text>
+<text x="96" y="2385" class="small">Fn + L : verrouiller / déverrouiller · Fn + Maj + L : fond noir · L clignote en rouge · relâcher les touches pour reprendre.</text>
 <text x="64" y="2455" class="small">Maintenez Fn pour afficher les raccourcis, même après Fn + F4 ; la veille USB garde le clavier éteint.</text>
 <text x="64" y="2493" class="small">Les raccourcis d’usine peuvent changer dans VIA  ·  Studio propose un explorateur Fn interactif</text>
 </svg>

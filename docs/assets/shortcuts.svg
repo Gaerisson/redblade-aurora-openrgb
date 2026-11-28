@@ -157,7 +157,7 @@
 <text x="834.2" y="571.8" class="key">J</text>
 <rect x="882.8" y="536.2" width="81" height="57" rx="7" fill="#202127" stroke="#3d3d45" stroke-width="2"/>
 <text x="923.2" y="571.8" class="key">K</text>
-<rect x="971.8" y="536.2" width="81" height="57" rx="7" fill="#202127" stroke="#3d3d45" stroke-width="2"/>
+<rect x="971.8" y="536.2" width="81" height="57" rx="7" fill="#28262c" stroke="#f35465" stroke-width="2"/>
 <text x="1012.2" y="571.8" class="key">L</text>
 <rect x="1060.8" y="536.2" width="81" height="57" rx="7" fill="#202127" stroke="#3d3d45" stroke-width="2"/>
 <text x="1101.2" y="571.8" class="key">M</text>
@@ -241,7 +241,7 @@
 <rect x="96" y="893" width="20" height="20" rx="10" fill="#41d6df" stroke="none" stroke-width="2"/>
 <text x="127" y="911" class="small">Cyan: Fn / recorder</text>
 <rect x="646" y="893" width="20" height="20" rx="10" fill="#f35465" stroke="none" stroke-width="2"/>
-<text x="677" y="911" class="small">Red: Turbo</text>
+<text x="677" y="911" class="small">Red: Turbo / lock</text>
 <rect x="1196" y="893" width="20" height="20" rx="10" fill="#65d995" stroke="none" stroke-width="2"/>
 <text x="1227" y="911" class="small">Green: game / options</text>
 <rect x="1746" y="893" width="20" height="20" rx="10" fill="#e5a34d" stroke="none" stroke-width="2"/>
@@ -342,6 +342,7 @@
 <text x="1220" y="2278" class="small">Toggle forward hold.</text>
 <text x="1220" y="2331" class="body" fill="#f2f1f4" style="fill:#f2f1f4">Fn + I</text>
 <text x="1220" y="2361" class="small">Anti-AFK: mouse + brief W/S after 30 s idle; typing stops it.</text>
+<text x="96" y="2385" class="small">Fn + L: lock / unlock · Fn + Shift + L: black background · L blinks red · release all keys to resume.</text>
 <text x="64" y="2455" class="small">Hold Fn to reveal shortcuts, even after Fn + F4; USB suspend keeps the keyboard dark.</text>
 <text x="64" y="2493" class="small">Factory bindings may differ after VIA remapping  ·  Studio includes an interactive Fn explorer</text>
 </svg>

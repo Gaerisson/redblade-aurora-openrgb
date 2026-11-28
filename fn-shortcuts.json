@@ -1,7 +1,7 @@
 {
   "minimum_firmware": [
     0,
-    13,
+    16,
     0
   ],
   "layer": 1,
@@ -250,6 +250,13 @@
       "key": "I",
       "symbol": "RB_ANTI_AFK",
       "code": 32354
+    },
+    {
+      "row": 3,
+      "col": 9,
+      "key": "L",
+      "symbol": "RB_KEYBOARD_LOCK",
+      "code": 32355
     }
   ],
   "clear_bindings": [

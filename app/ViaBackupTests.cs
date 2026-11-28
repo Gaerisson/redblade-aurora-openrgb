@@ -41,6 +41,25 @@ internal static class ViaBackupTests
         if(!custom.ForFirmware(oldVersion,newVersion,false).Keymap.SequenceEqual(custom.Keymap))throw new Exception("Custom Fn+I mapping was overwritten.");
         custom.Keymap[352]=0;custom.Keymap[353]=2;
         if(!custom.ForFirmware(oldVersion,newVersion,false).Keymap.SequenceEqual(custom.Keymap))throw new Exception("Nonblank Fn+I mapping was overwritten.");
+        const int fnLock=(6*21+3*21+9)*2;
+        var beforeLock=new Version(0,15,0);var withLock=new Version(0,16,0);
+        foreach(byte blank in new byte[]{0,1})
+        {
+            var source=new ViaBackup{Layers=3,Keymap=new byte[756],Macros=new byte[]{3,4}};
+            source.Keymap[fnLock+1]=blank;source.Keymap[100]=42;source.Keymap[600]=77;
+            var upgraded=source.ForFirmware(beforeLock,withLock,false);
+            var expected=(byte[])source.Keymap.Clone();expected[fnLock]=0x7e;expected[fnLock+1]=0x63;
+            if(!upgraded.Keymap.SequenceEqual(expected)||!upgraded.Macros.SequenceEqual(source.Macros)||source.Keymap[fnLock+1]!=blank)
+                throw new Exception("Fn+L migration failed or changed unrelated data.");
+            if(!source.ForFirmware(beforeLock,withLock,true).Keymap.SequenceEqual(source.Keymap)||!source.ForFirmware(withLock,withLock,false).Keymap.SequenceEqual(source.Keymap)||!source.ForFirmware(withLock,beforeLock,false).Keymap.SequenceEqual(source.Keymap))
+                throw new Exception("Fn+L migration applied to Core, same version or downgrade.");
+        }
+        var customized=new ViaBackup{Layers=2,Keymap=new byte[504],Macros=new byte[]{7}};
+        foreach(var cell in new[]{(0x12,0x34),(0,2)})
+        {
+            customized.Keymap[fnLock]=(byte)cell.Item1;customized.Keymap[fnLock+1]=(byte)cell.Item2;
+            if(!customized.ForFirmware(beforeLock,withLock,false).Keymap.SequenceEqual(customized.Keymap))throw new Exception("Custom Fn+L mapping was overwritten.");
+        }
         var identity=new KeyboardIdentity(new Version(0,11,0),false,13);
         using var original=new Hid(1,4);original.Keys[0]=42;original.Macros[0]=1;
         var backup=await ViaBackup.Read(original,identity,CancellationToken.None);
