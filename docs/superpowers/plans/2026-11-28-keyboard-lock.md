@@ -28,6 +28,6 @@
 - [x] Add failing production-hook/output tests, then implement lock/proxy/drain/LED priority and factory mapping.
 - [x] Add Studio migration/guide tests and implement bilingual guidance and regenerated shortcut images.
 - [x] Run relevant full suites, ARM resource guard and consolidated Sol review.
-- [ ] Commit/push, final Studio build/CI, package and publish stable release with BIN and matching sources. Report physical installation separately.
+- [x] Commit/push, final Studio build/CI, package and publish stable release with BIN and matching sources. Report physical installation separately.
 
 Validated locally: 19 native C suites plus the patched Sonix flush observer, 15 Python tests and 28 JavaScript tests. Full uses 49,326 program bytes and retains 64 usable SRAM bytes; Core's published BIN is unchanged. Sol's held-layer/release-toggle finding was reproduced and fixed by clearing temporary layers at lock acquisition while preserving default layers. The targeted follow-up found no remaining significant issue. No target flash or physical acceptance has been performed.

@@ -34,6 +34,8 @@ internal static class JobCleanupTests
             Check(Directory.Exists(recent)&&Directory.Exists(foreign),"recent and unrelated folders kept");
             // Protected purge runs elevated: a folder not owned by Administrators may be planted by a user.
             string planted=Make(root,"RedBladePlusStudio-job-"+Guid.NewGuid().ToString("N"),now-TimeSpan.FromDays(3));
+            // An elevated runner (CI) creates Administrators-owned folders: pin the planted owner to the user.
+            var plantedAcl=new DirectoryInfo(planted).GetAccessControl();plantedAcl.SetOwner(System.Security.Principal.WindowsIdentity.GetCurrent().User!);new DirectoryInfo(planted).SetAccessControl(plantedAcl);Directory.SetLastWriteTimeUtc(planted,now-TimeSpan.FromDays(3));
             Check(JobCleanup.PurgeProtected(root,now)==0&&Directory.Exists(planted),"non-administrator owned folders are refused");
             Check(JobCleanup.PurgeUser(Path.Combine(root,"missing"),now)==0,"missing root is harmless");
         }

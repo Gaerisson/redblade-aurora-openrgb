@@ -1,6 +1,6 @@
 # Firmware Signing Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** The elevated hardware broker flashes a downloaded ("latest") firmware only if it carries a valid RedBlade+ signature. Today any same-user process can make it flash an arbitrary image.
 
@@ -42,7 +42,7 @@
   - `static (string PrivatePem, string PublicPem) Generate(string password)`
   - `static string? EmbeddedPublicKey()`, which reads resource `firmware-signing.pem` or returns null
 
-- [ ] Step 1, failing tests in `FirmwareSignatureTests.Run()` with a key generated in the test:
+- [x] Step 1, failing tests in `FirmwareSignatureTests.Run()` with a key generated in the test:
   - valid signature verifies;
   - flipping one BIN byte fails;
   - a changed manifest `release` fails;
@@ -51,9 +51,9 @@
   - `"not-base64"`, a 63-byte signature and a 300-char string fail without throwing;
   - `Sign` with the wrong password throws `CryptographicException`;
   - `Message` bytes equal the exact constraint string for known inputs.
-- [ ] Step 2: build. Expected: CS0103 `FirmwareSignature` missing.
-- [ ] Step 3: implement. Use `ECDsa.Create(ECCurve.NamedCurves.nistP256)`, `ExportEncryptedPkcs8PrivateKeyPem(password, new PbeParameters(PbeEncryptionAlgorithm.Aes256Cbc, HashAlgorithmName.SHA256, 600000))`, `ImportFromEncryptedPem`, `ExportSubjectPublicKeyInfoPem`, and `SignData` / `VerifyData` with `DSASignatureFormat.IeeeP1363FixedFieldConcatenation`.
-- [ ] Step 4: `dotnet build` then `--self-test`. Expected: PASS.
+- [x] Step 2: build. Expected: CS0103 `FirmwareSignature` missing.
+- [x] Step 3: implement. Use `ECDsa.Create(ECCurve.NamedCurves.nistP256)`, `ExportEncryptedPkcs8PrivateKeyPem(password, new PbeParameters(PbeEncryptionAlgorithm.Aes256Cbc, HashAlgorithmName.SHA256, 600000))`, `ImportFromEncryptedPem`, `ExportSubjectPublicKeyInfoPem`, and `SignData` / `VerifyData` with `DSASignatureFormat.IeeeP1363FixedFieldConcatenation`.
+- [x] Step 4: `dotnet build` then `--self-test`. Expected: PASS.
 
 ### Task 2: CLI key generation and signing
 
@@ -65,15 +65,15 @@
   - `RedBladePlus-Studio.exe --sign-firmware <private.pem> <edition> <bin> <manifest> <out.sig>` writes the `.sig` through a temp file then a move. It refuses an existing output.
   - `static int FirmwareSignature.RunCli(string[] args, Func<string,string?> environment)`, testable, returning 0 on success and 2 on usage or validation error.
 
-- [ ] Step 1, failing tests: `RunCli` with temp dirs and a fake environment:
+- [x] Step 1, failing tests: `RunCli` with temp dirs and a fake environment:
   - generate then sign gives a `.sig` that `Verify` accepts;
   - a second generate into the same dir returns 2;
   - an empty password returns 2;
   - signing to an existing output returns 2 and leaves the file unchanged;
   - a directory containing `.git` returns 2.
-- [ ] Step 2: build. Expected: missing `RunCli`.
-- [ ] Step 3: implement, then dispatch both flags from `Main` before the UI paths.
-- [ ] Step 4: `--self-test`. Expected: PASS.
+- [x] Step 2: build. Expected: missing `RunCli`.
+- [x] Step 3: implement, then dispatch both flags from `Main` before the UI paths.
+- [x] Step 4: `--self-test`. Expected: PASS.
 
 ### Task 3: Broker requires a signature for external firmware
 
@@ -86,15 +86,15 @@
 - Consumes: `FirmwareSignature.Verify`, `EmbeddedPublicKey`.
 - Produces: `internal static void ValidateExternal(JobRequest request, string? publicPem)` in `HardwareJobs`. `Validate` calls it with `FirmwareSignature.EmbeddedPublicKey()`. It throws `InvalidDataException("Downloaded firmware is not signed by RedBlade+. Use the bundled firmware.")`. A signature longer than 256 characters fails the existing bounds check.
 
-- [ ] Step 1, failing tests:
+- [x] Step 1, failing tests:
   - a request with valid bin, manifest, SHA and signature passes `ValidateExternal(request, testPublicPem)`;
   - an empty signature throws `InvalidDataException`;
   - the same signature with the edition changed throws;
   - a null key throws;
   - a bundled-firmware request (empty `FirmwareBase64`) does not need a signature.
-- [ ] Step 2: build or run. Expected: FAIL.
-- [ ] Step 3: implement. Add a French entry for the new message in `StudioText.cs`.
-- [ ] Step 4: `--self-test`. Expected: PASS.
+- [x] Step 2: build or run. Expected: FAIL.
+- [x] Step 3: implement. Add a French entry for the new message in `StudioText.cs`.
+- [x] Step 4: `--self-test`. Expected: PASS.
 
 ### Task 4: Updater downloads and checks `.sig`; request carries it
 
@@ -107,14 +107,14 @@
 - Consumes: Task 1, Task 3.
 - Produces: `UpdateService(HttpMessageHandler handler, string? publicPem)`. The existing constructor uses `FirmwareSignature.EmbeddedPublicKey()`, so tests pass their own key.
 
-- [ ] Step 1, failing tests in `UpdateTests`. The fake release adds a `.sig` signed with a test key:
+- [x] Step 1, failing tests in `UpdateTests`. The fake release adds a `.sig` signed with a test key:
   - download succeeds and `Signature` is set;
   - a release without `.sig` throws `InvalidDataException`, which is still an `IsAssetError`;
   - a `.sig` for other bytes throws;
   - `CanReuse` is unchanged.
-- [ ] Step 2: run self-test. Expected: FAIL.
-- [ ] Step 3: implement.
-- [ ] Step 4: `--self-test`. Expected: PASS.
+- [x] Step 2: run self-test. Expected: FAIL.
+- [x] Step 3: implement.
+- [x] Step 4: `--self-test`. Expected: PASS.
 
 ### Task 5: Release tooling, embedding and docs
 
@@ -124,15 +124,15 @@
 - Test: `tests/test_tools.py`: missing `.sig` raises `ValueError` before any output is written (use the existing mocks/patch style).
 - Modify: `docs/STUDIO_RELEASE.md` (+ FR if it exists), `docs/INSTALL.md` / `docs/INSTALL.fr.md` (one paragraph: downloaded firmware must be signed; bundled and manufacturer firmware unaffected), `CHANGELOG.md` (Unreleased, English), `HANDOFF.md`.
 
-- [ ] Step 1: failing Python test, then run `python -m unittest tests.test_tools`. Expected: FAIL.
-- [ ] Step 2: implement the packager check and the csproj line. Python tests: PASS.
-- [ ] Step 3: docs. Key setup is done once by the user:
+- [x] Step 1: failing Python test, then run `python -m unittest tests.test_tools`. Expected: FAIL.
+- [x] Step 2: implement the packager check and the csproj line. Python tests: PASS.
+- [x] Step 3: docs. Key setup is done once by the user:
   1. set `REDBLADE_SIGNING_KEY_PASSWORD`;
   2. run `--generate-signing-key C:\<hors-dépôt>`;
   3. copy the public PEM to `app/Resources/firmware-signing-public.pem` and commit it;
   4. back up the private key offline;
   5. sign each BIN at release time.
-- [ ] Step 4: full verification: `node --test app/Web/tests/*.cjs`, `python -m unittest discover -s tests -p "test_*.py"`, `dotnet publish …`, `--self-test`, `--ui-self-test`.
+- [x] Step 4: full verification: `node --test app/Web/tests/*.cjs`, `python -m unittest discover -s tests -p "test_*.py"`, `dotnet publish …`, `--self-test`, `--ui-self-test`.
 
 ## Not in scope
 - Signing the Studio exe itself (GitHub digest + SHA256SUMS remain its anchor).
