@@ -28,7 +28,7 @@ internal sealed partial class StudioForm
             using var prerequisites=new PrerequisitesForm(french);prerequisites.ShowDialog(this);
             if(!PrerequisitesForm.ComponentsReadyForOpenRgb())throw new IOException(T("Install Visual C++ x64 in Prerequisites before starting OpenRGB.","Installez Visual C++ x64 dans les prérequis avant de démarrer OpenRGB."));
         }
-        busy=true;effectActive=isEffect;lastError="";job=new();if(updates!=null)updates.HardwareBusy=true;SendState();
+        busy=true;effectActive=isEffect;lastError="";job=new();jobOperation=request.Operation;if(updates!=null)updates.HardwareBusy=true;SendState();
         try
         {
             var started=HardwareJobs.Start(request);jobId=started.Id;using var process=started.Process;

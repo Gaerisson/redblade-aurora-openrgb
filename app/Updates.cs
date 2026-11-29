@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -10,7 +11,7 @@ internal enum UpdateChannel { Stable, Preview }
 internal sealed record UpdateAsset(string Name, Uri Url, string Sha256, long Size);
 internal sealed record UpdateOffer(string Tag, Version Version, bool Prerelease, IReadOnlyDictionary<string, UpdateAsset> Assets);
 internal sealed record UpdateCheck(UpdateOffer? Offer, string Diagnostic, DateTimeOffset CheckedAt, bool SoftwareNewer = false);
-internal sealed record DownloadedFirmware(byte[] Bytes, byte[] Manifest, string Edition, Version Version, string Sha256);
+internal sealed record DownloadedFirmware(byte[] Bytes, byte[] Manifest, string Edition, Version Version, string Sha256, string Signature);
 internal sealed record PreparedSoftware(string Executable, string Sha256, string CurrentExecutable, Version Version);
 
 // Release metadata and hashes are supplied by GitHub over HTTPS. This is integrity checking,
@@ -22,8 +23,11 @@ internal sealed class UpdateService : IDisposable
     const int MaxMetadata = 2 * 1024 * 1024, MaxSoftware = 200 * 1024 * 1024, MaxManifest = 128 * 1024;
     readonly HttpClient http;
     UpdateCheck? cached; UpdateChannel cachedChannel; Version? cachedVersion;
-    internal UpdateService(HttpMessageHandler? handler = null)
+    readonly string? firmwarePublicKey;
+    internal UpdateService(HttpMessageHandler? handler = null) : this(handler, FirmwareSignature.EmbeddedPublicKey()) { }
+    internal UpdateService(HttpMessageHandler? handler, string? publicPem)
     {
+        firmwarePublicKey = publicPem;
         http = new HttpClient(handler ?? new HttpClientHandler { AllowAutoRedirect = false }, true) { Timeout = TimeSpan.FromSeconds(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("RedBladePlus-Studio-Updater/1.0");
         http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
@@ -103,10 +107,22 @@ internal sealed class UpdateService : IDisposable
         string[] matches = System.Text.Encoding.UTF8.GetString(data).Split('\n').Select(line => line.TrimEnd('\r')).Where(line => Regex.IsMatch(line, @"^[0-9a-fA-F]{64} [ *]" + Regex.Escape(target.Name) + "$" )).ToArray();
         if (matches.Length != 1 || !matches[0][..64].Equals(target.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("SHA256SUMS does not match release asset.");
     }
+    const string SoftwareAssetName = "RedBladePlus-Studio.exe";
+    static string FirmwareAssetName(string edition) => edition == "full" ? "redblade-fs-aurora-via.bin" : "redblade-fs-openrgb-core.bin";
+    static bool SameDigest(string cached, UpdateOffer offer, string name) =>
+        offer.Assets.TryGetValue(name, out var asset) && cached.Equals(asset.Sha256, StringComparison.OrdinalIgnoreCase);
+    // A previously verified download of the exact published asset needs no new transfer.
+    internal static bool CanReuse(DownloadedFirmware? cached, UpdateOffer offer) =>
+        cached != null && cached.Edition is ("full" or "core") && SameDigest(cached.Sha256, offer, FirmwareAssetName(cached.Edition));
+    internal static bool CanReuse(PreparedSoftware? cached, UpdateOffer offer) =>
+        cached != null && cached.Version == offer.Version && SameDigest(cached.Sha256, offer, SoftwareAssetName) && File.Exists(cached.Executable);
+    // Missing, malformed or unreachable release assets; never programming errors.
+    internal static bool IsAssetError(Exception e) =>
+        e is IOException or HttpRequestException or InvalidOperationException or JsonException or InvalidDataException or KeyNotFoundException or UnauthorizedAccessException;
     internal async Task<DownloadedFirmware> DownloadFirmwareAsync(UpdateOffer offer, string edition, CancellationToken cancel = default)
     {
         if (edition is not ("full" or "core")) throw new InvalidDataException("Unsupported firmware edition.");
-        string binary = edition == "full" ? "redblade-fs-aurora-via.bin" : "redblade-fs-openrgb-core.bin";
+        string binary = FirmwareAssetName(edition);
         string manifest = edition == "full" ? "manifest.json" : "manifest-core.json";
         var binAsset = Asset(offer, binary); var manifestAsset = Asset(offer, manifest);
         await VerifyPublishedSum(offer, binAsset, cancel); await VerifyPublishedSum(offer, manifestAsset, cancel);
@@ -114,11 +130,15 @@ internal sealed class UpdateService : IDisposable
         using var json = JsonDocument.Parse(metadata); var m = json.RootElement;
         string hash = Convert.ToHexString(SHA256.HashData(bytes));
         if (!Version.TryParse((m.GetProperty("release").GetString() ?? "").TrimStart('v'), out var firmwareVersion) || firmwareVersion > offer.Version || bytes.Length != 65536 || !bytes.AsSpan(65532, 4).SequenceEqual(new byte[] { 0x55, 0x55, 0xaa, 0xaa }) || m.GetProperty("binary_bytes").GetInt32() != 65536 || m.GetProperty("edition").GetString() != edition || m.GetProperty("board").GetString() != "Designed by GG Redblade FS ISO" || m.GetProperty("mcu").GetString() != "SN32F248B" || m.GetProperty("usb_vid").GetString() != "320f" || m.GetProperty("usb_pid").GetString() != "5136" || m.GetProperty("led_count").GetInt32() != 109 || !hash.Equals(m.GetProperty("sha256").GetString(), StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Firmware identity, version, edition, length or SHA-256 mismatch.");
-        return new(bytes, metadata, edition, firmwareVersion, hash);
+        // Checked last so manifest/board errors stay specific; releases before signing have no .sig.
+        var signatureAsset = Asset(offer, binary + ".sig"); await VerifyPublishedSum(offer, signatureAsset, cancel);
+        string signature = Encoding.ASCII.GetString(await Download(signatureAsset, 256, cancel)).Trim();
+        if (!FirmwareSignature.Verify(firmwarePublicKey, signature, edition, bytes, metadata)) throw new InvalidDataException("Downloaded firmware is not signed by RedBlade+. Use the bundled firmware.");
+        return new(bytes, metadata, edition, firmwareVersion, hash, signature);
     }
     internal async Task<PreparedSoftware> DownloadSoftwareAsync(UpdateOffer offer, CancellationToken cancel = default)
     {
-        const string name = "RedBladePlus-Studio.exe";
+        const string name = SoftwareAssetName;
         var asset = Asset(offer, name); await VerifyPublishedSum(offer, asset, cancel); byte[] bytes = await Download(asset, MaxSoftware, cancel);
         string current = Environment.ProcessPath ?? throw new InvalidOperationException("Current executable path unavailable.");
         string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RedBladePlus", "updates", offer.Version.ToString());

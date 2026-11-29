@@ -2,6 +2,16 @@
 
 All new release notes are written in English. Version 0.x is experimental; hardware validation is recorded separately from build and host-test results.
 
+## Unreleased - Studio audit fixes and signed firmware
+
+- Studio installs a downloaded firmware only if it carries a RedBlade+ ECDSA P-256 signature (`<bin>.sig` release asset, checked by the updater and by the elevated hardware broker). Bundled firmware, the manufacturer restore procedure and manual SonixFlasher use are unchanged. Releases up to v0.16.0 are unsigned, so Studio uses its bundled firmware for them. New maintainer commands: `--generate-signing-key`, `--sign-firmware`, `--verify-firmware-signature`.
+- The updater no longer downloads the Studio executable and firmware again every 10 minutes when a verified copy is already prepared. A release with a missing asset no longer blocks firmware preparation.
+- Refusing the Windows authorization prompt no longer blocks later keyboard operations until restart. OpenRGB and Aurora are restored even if stopping the managed OpenRGB fails. An effect's managed OpenRGB server no longer stays running after the effect.
+- Finished job folders older than a day are purged; private VIA backups are kept. Cancel appears only for operations that can stop. A busy or refused job reports its cause.
+- Firmware feature requirements (Full 0.10–0.15) are checked on all four profiles. Previews are now opt-in for new installs.
+- UI: the error banner clears after the next successful action, refused settings revert, effect slider updates are coalesced, the update dialog always closes, an empty key selection gets its own message, a running "selected keys" effect follows the selection, and Ctrl+Z/Y are ignored while a dialog is open.
+- Release tools write LF `SHA256SUMS`, refuse to overwrite an existing asset, check that the executable version matches the project and bound the self-test run.
+
 ## 0.16.0 - Full keyboard lock
 
 - **Fn + L** disables keyboard-generated host input with a red background. **Fn + Shift + L** selects black. L blinks red in both modes. Press physical **Fn + L** to unlock, then release every key before input resumes. This recovery chord remains available after VIA remapping.

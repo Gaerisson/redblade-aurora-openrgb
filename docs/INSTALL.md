@@ -88,6 +88,8 @@ sonixflasher.exe -v 0c45/7040 -f dist/redblade-fs-aurora-via.bin -o 0
 
 To restore the manufacturer firmware, follow the [Designed by GG procedure](https://designedby.gg/qmk-installateur-simplifie/) and use the official **Red Blade Full Size** archive. The manufacturer requires restoring the original firmware before using its QMK update installers.
 
+Studio only installs a downloaded RedBlade+ firmware if it is signed by RedBlade+. The firmware bundled with Studio, the manufacturer procedure above and manual SonixFlasher use are unaffected: the keyboard bootloader checks no signature.
+
 ## Windows setup
 
 OpenRGB must include the **QMK VialRGB Devices** controller (version checked on the setup PC: OpenRGB 1.1). Add this entry in its VialRGB settings: name `Designed by GG Red Blade FS (VialRGB)`, VID `0x320F`, PID `0x5136`, then fully restart OpenRGB.

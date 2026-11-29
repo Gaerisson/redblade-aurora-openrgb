@@ -12,7 +12,7 @@ import shutil
 import re
 import xml.etree.ElementTree as ET
 import zipfile
-from check_release import ROOT, validate as validate_full
+from check_release import ROOT, validate as validate_full, write_sha256sums, require_absent, require_version, file_version
 from check_core_release import validate as validate_core
 
 
@@ -20,8 +20,21 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+FIRMWARE = (('full', 'redblade-fs-aurora-via.bin', 'manifest.json'), ('core', 'redblade-fs-openrgb-core.bin', 'manifest-core.json'))
+
+
+def required_signatures(root=ROOT):
+    # Studio refuses unsigned downloaded firmware; never publish a release without them.
+    signatures = [root / 'dist' / (binary + '.sig') for _, binary, _ in FIRMWARE]
+    missing = [p.name for p in signatures if not p.is_file()]
+    if missing:
+        raise ValueError('Missing firmware signature: ' + ', '.join(missing) + ' (sign with RedBladePlus-Studio.exe --sign-firmware)')
+    return signatures
+
+
 def package(exe, sonix_source, libusb_source, helper_dir, output, webview2_bootstrapper):
     full, core = validate_full(), validate_core()
+    signatures = required_signatures()
     # Each edition has its own validated version and digest. A Full-only
     # feature release can keep the previous Core binary unchanged.
     if output.is_relative_to(ROOT):
@@ -43,12 +56,19 @@ def package(exe, sonix_source, libusb_source, helper_dir, output, webview2_boots
             raise ValueError(f'Missing or unexpected upstream input: {path}')
     if len({p.resolve() for p in (exe, sonix_source, libusb_source)}) != 3:
         raise ValueError('Inputs must be distinct')
-    if subprocess.run([str(exe), '--self-test'], check=False).returncode:
-        raise ValueError('Studio self-test failed')
-    output.mkdir(parents=True, exist_ok=True)
     version = ET.parse(ROOT / 'app/RedBladePlus.Studio.csproj').findtext('./PropertyGroup/Version')
     if version is None or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
         raise ValueError('Invalid Studio version in project file')
+    # A stale executable would otherwise be published under the new tag.
+    require_version(file_version(exe), version)
+    require_absent(*(output / name for name in (f'redblade-plus-studio-v{version}-windows-x64.zip', f'redblade-plus-studio-v{version}-complete-source.zip', 'RedBladePlus-Studio.exe', 'redblade-fs-aurora-via.bin', 'redblade-fs-openrgb-core.bin', 'manifest.json', 'manifest-core.json', 'redblade-fs-aurora-via.bin.sig', 'redblade-fs-openrgb-core.bin.sig', 'SHA256SUMS')))
+    if subprocess.run([str(exe), '--self-test'], check=False, timeout=600).returncode:
+        raise ValueError('Studio self-test failed')
+    # The executable being released must accept its own firmware signatures (embedded key).
+    for (edition, binary, manifest), signature in zip(FIRMWARE, signatures):
+        if subprocess.run([str(exe), '--verify-firmware-signature', edition, str(ROOT / 'dist' / binary), str(ROOT / 'dist' / manifest), str(signature)], check=False, timeout=60).returncode:
+            raise ValueError(f'Firmware signature rejected by Studio: {signature.name}')
+    output.mkdir(parents=True, exist_ok=True)
     tag = 'v' + version
     commit = subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip()
     target = output / f'redblade-plus-studio-{tag}-windows-x64.zip'
@@ -78,12 +98,12 @@ def package(exe, sonix_source, libusb_source, helper_dir, output, webview2_boots
                    'Rebuild Studio from redblade-plus/app with -p:HelperDirectory=<source bundle>/third-party/helpers and -p:WebView2Bootstrapper=<source bundle>/third-party/prerequisites/MicrosoftEdgeWebview2Setup.exe. See app/THIRD-PARTY-NOTICES.md.\n')
     release_assets = [output / 'RedBladePlus-Studio.exe']
     shutil.copy2(exe, release_assets[0])
-    for name in ('redblade-fs-aurora-via.bin', 'redblade-fs-openrgb-core.bin', 'manifest.json', 'manifest-core.json'):
+    for name in ('redblade-fs-aurora-via.bin', 'redblade-fs-openrgb-core.bin', 'manifest.json', 'manifest-core.json', 'redblade-fs-aurora-via.bin.sig', 'redblade-fs-openrgb-core.bin.sig'):
         destination = output / name
         shutil.copy2(ROOT / 'dist' / name, destination)
         release_assets.append(destination)
     sums = output / 'SHA256SUMS'
-    sums.write_text(''.join(f'{sha(p)}  {p.name}\n' for p in (*release_assets, target, source)), encoding='utf-8')
+    write_sha256sums(sums, (*release_assets, target, source))
     return {'assets': [str(p) for p in (*release_assets, target, source, sums)], 'commit': commit, 'studio_version': version, 'firmware_release': full['release'], 'core_release': core['release']}
 
 

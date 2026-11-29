@@ -30,6 +30,8 @@
     <EmbeddedResource Include="Web/map-viewer.js" LogicalName="web.map-viewer.js" />
     <EmbeddedResource Include="Web/app.js" LogicalName="web.app.js" />
     <EmbeddedResource Include="Resources/redblade.ico" LogicalName="app.ico" />
+    <!-- Release public key for downloaded firmware; without it Studio refuses every non-bundled image. -->
+    <EmbeddedResource Include="Resources/firmware-signing-public.pem" LogicalName="firmware-signing.pem" Condition="Exists('Resources/firmware-signing-public.pem')" />
     <EmbeddedResource Include="../docs/assets/shortcuts.png" LogicalName="shortcuts.png" />
     <!-- This is a raw PNG served by the primary assembly, not a culture satellite. -->
     <EmbeddedResource Include="../docs/assets/shortcuts.fr.png" LogicalName="shortcuts.fr.png" WithCulture="false" />

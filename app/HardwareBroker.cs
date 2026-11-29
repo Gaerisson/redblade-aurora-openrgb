@@ -53,7 +53,8 @@ internal static class HardwareBroker
         {
             if(broker==null||broker.HasExited)
             {
-                broker?.Dispose();session=Guid.NewGuid().ToString("N");nonce=Guid.NewGuid().ToString("N");folder=SessionFolder(session);Directory.CreateDirectory(folder);SessionFolder(session);
+                // Clear first: a refused UAC prompt must leave no disposed broker for the next Submit.
+                broker?.Dispose();broker=null;session=Guid.NewGuid().ToString("N");nonce=Guid.NewGuid().ToString("N");folder=SessionFolder(session);Directory.CreateDirectory(folder);SessionFolder(session);
                 using var owner=Process.GetCurrentProcess();using var identity=WindowsIdentity.GetCurrent();
                 var start=new ProcessStartInfo(Environment.ProcessPath??throw new IOException("Cannot locate Studio executable.")){UseShellExecute=true,Verb=HardwareJobs.RequiresElevation()?"runas":"",WindowStyle=ProcessWindowStyle.Hidden};
                 foreach(var arg in new[]{"--broker",session,nonce,owner.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),owner.StartTime.ToUniversalTime().Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture),identity.User?.Value??throw new IOException("Cannot identify session user.")})start.ArgumentList.Add(arg);
@@ -82,6 +83,8 @@ internal static class HardwareBroker
             string directory=SessionFolder(sessionId);if(!Directory.Exists(directory))return 2;
             using var status=new ProtectedStaging("broker-"+sessionId,sid);
             File.WriteAllText(Path.Combine(status.Path,"ready"),"ready");
+            // Elevated only here: remove day-old protected job results, never private backups.
+            try{JobCleanup.PurgeProtected(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),DateTime.UtcNow);}catch(Exception e)when(e is IOException or UnauthorizedAccessException or System.Security.SecurityException){}
             using var lifetime=new CancellationTokenSource();
             var ownerExit=owner.WaitForExitAsync();
             _=ownerExit.ContinueWith(_=>{try{lifetime.Cancel();}catch(ObjectDisposedException){}},CancellationToken.None,TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);

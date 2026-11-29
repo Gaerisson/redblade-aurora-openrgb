@@ -9,7 +9,8 @@ internal sealed class UpdatePreferences
     public bool CheckAutomatically{get;set;}=true;
     public bool DownloadAutomatically{get;set;}=true;
     public bool RestartWhenIdle{get;set;}=true;
-    public bool IncludePreviews{get;set;}=true;
+    // Opt-in: with automatic download and idle restart, previews would otherwise install unasked.
+    public bool IncludePreviews{get;set;}
     static string FilePath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RedBladePlusStudio","updates.json");
     internal static UpdatePreferences Load(){try{return JsonSerializer.Deserialize<UpdatePreferences>(BoundedFile.Read(FilePath,4096))??new();}catch(Exception e)when(e is IOException or JsonException or UnauthorizedAccessException){return new();}}
     internal void Save(){Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);File.WriteAllBytes(FilePath,JsonSerializer.SerializeToUtf8Bytes(this));}
@@ -61,15 +62,20 @@ internal sealed class UpdateSession:IDisposable
             State(Check.Offer==null?Check.Diagnostic:Check.SoftwareNewer?T($"Studio {Check.Offer.Version} is available.",$"Studio {Check.Offer.Version} est disponible."):T("Studio is up to date.","Studio est à jour."));
             if(Check.SoftwareNewer&&Preferences.DownloadAutomatically&&Check.Offer!=null)
             {
-                Software=await service.DownloadSoftwareAsync(Check.Offer,lifetime.Token);
-                State(T("Studio update ready. It will restart after 30 seconds of inactivity, with no unsaved changes or keyboard operation.","Mise à jour prête. Redémarrage après 30 secondes d’inactivité, sans modification non enregistrée ni opération clavier."));
+                // The 10-minute check reuses a verified download instead of fetching the executable again.
+                try
+                {
+                    if(!UpdateService.CanReuse(Software,Check.Offer))Software=await service.DownloadSoftwareAsync(Check.Offer,lifetime.Token);
+                    State(T("Studio update ready. It will restart after 30 seconds of inactivity, with no unsaved changes or keyboard operation.","Mise à jour prête. Redémarrage après 30 secondes d’inactivité, sans modification non enregistrée ni opération clavier."));
+                }
+                catch(Exception e)when(UpdateService.IsAssetError(e)){Diagnostics.Record(e,"Software update discovery");State(T("Studio download failed. See the local diagnostic log.","Le téléchargement de Studio a échoué. Consultez le rapport local de diagnostic."));}
             }
             // Tiny firmware assets are prepared automatically; flashing always uses the guided flow.
             if(Check.Offer!=null)
             {
                 foreach(string edition in new[]{"full","core"})
-                    try{Firmware[edition]=await service.DownloadFirmwareAsync(Check.Offer,edition,lifetime.Token);}
-                    catch(Exception e)when(e is IOException or HttpRequestException or InvalidOperationException or JsonException){Diagnostics.Record(e,"Firmware update discovery");}
+                    try{if(!UpdateService.CanReuse(Firmware.GetValueOrDefault(edition),Check.Offer))Firmware[edition]=await service.DownloadFirmwareAsync(Check.Offer,edition,lifetime.Token);}
+                    catch(Exception e)when(UpdateService.IsAssetError(e)){Diagnostics.Record(e,"Firmware update discovery");}
             }
         }
         catch(OperationCanceledException)when(lifetime.IsCancellationRequested){}

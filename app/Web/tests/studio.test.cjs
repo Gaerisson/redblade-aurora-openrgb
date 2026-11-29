@@ -134,3 +134,24 @@ test('gradient preview is stable over time',()=>{const {renderPreviewFrame}=requ
 test('gaming group selects four physical positions on both layouts',()=>{const {gamingLeds}=require('../app.js');const raw=require('../../Resources/keyboard-layout.json');const layout=raw.map(k=>({led:k.Led,label:k.Label,azertyLabel:k.AzertyLabel}));const ids=gamingLeds(layout);assert.equal(ids.length,4);const keys=layout.filter(k=>ids.includes(k.led));assert.deepEqual(keys.map(k=>k.label).sort(),['A','D','S','W']);assert.deepEqual(keys.map(k=>k.azertyLabel).sort(),['D','Q','S','Z']);});
 test('keyboard label contrast follows solid key brightness',()=>{const {keyTextColor}=require('../app.js');assert.equal(keyTextColor('#ffffff'),'#111217');assert.equal(keyTextColor('#000000'),'#ffffff');assert.equal(keyTextColor('#dd002b'),'#ffffff');});
 test('update notice waits until editing and lighting effects stop',()=>{const {updateNoticeEligible}=require('../app.js');const s={app:{version:'0.12.0'},updates:{availableVersion:'0.13.0'}};assert.equal(updateNoticeEligible(s,new Set(),false,false),true);assert.equal(updateNoticeEligible(s,new Set(),false,true),false);assert.equal(updateNoticeEligible({...s,softwareEffect:{active:true}},new Set(),false,false),false);assert.equal(updateNoticeEligible(s,new Set(['0.13.0']),false,false),false);});
+test('effect updates are coalesced to the latest value per window', () => {
+  const {createCoalescer}=require('../app.js');
+  const sent=[], timers=[]; const push=createCoalescer(v=>sent.push(v),80,(f,ms)=>timers.push([f,ms]));
+  push(1);
+  assert.deepEqual(sent,[1]); assert.equal(timers[0][1],80);
+  push(2); push(3);
+  assert.deepEqual(sent,[1]);
+  timers.shift()[0]();
+  assert.deepEqual(sent,[1,3]);
+  timers.shift()[0]();
+  assert.equal(timers.length,0);
+  push(4);
+  assert.deepEqual(sent,[1,3,4]);
+});
+test('effect validation separates the palette from an empty key selection', () => {
+  const {effectValidity}=require('../app.js');
+  assert.deepEqual(effectValidity(['#ff0000','#00ff00'],'all',[]),{palette:true,zone:true,valid:true});
+  assert.deepEqual(effectValidity(['zz','#00ff00'],'all',[]),{palette:false,zone:true,valid:false});
+  assert.deepEqual(effectValidity([],'selection',[]),{palette:true,zone:false,valid:false});
+  assert.deepEqual(effectValidity([],'selection',[3,3]),{palette:true,zone:true,valid:true});
+});

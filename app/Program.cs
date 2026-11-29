@@ -1,11 +1,14 @@
 namespace RedBladePlus.Studio;
 internal static class Program
 {
+    // Studio is a GUI executable: maintainer CLI verbs reuse the caller's console for their messages.
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool AttachConsole(int processId);
     [STAThread]
     static int Main(string[] args)
     {
         if (args.SequenceEqual(new[] { "--self-test" })) return SelfTests.Run().GetAwaiter().GetResult();
         if(args.SequenceEqual(new[]{"--diagnose-rgb"}))return HardwareDiagnostics.Run();
+        if(args.Length>0&&FirmwareSignature.IsCliVerb(args[0])){AttachConsole(-1);return FirmwareSignature.RunCli(args,Environment.GetEnvironmentVariable);}
         if(args.Length==6&&args[0]=="--broker")return HardwareBroker.Run(args[1],args[2],args[3],args[4],args[5]).GetAwaiter().GetResult();
         if (args.Length == 3 && args[0] == "--worker") return HardwareJobs.RunWorker(args[1],args[2]).GetAwaiter().GetResult();
         if(args.Length==4&&args[0]=="--finish-update")
@@ -39,6 +42,7 @@ internal static class Program
                 using var prerequisites=new PrerequisitesForm();prerequisites.ShowDialog();
                 if(!PrerequisitesForm.RuntimeAvailable())return 0;
             }
+            try{JobCleanup.PurgeUser(HardwareJobs.Root,DateTime.UtcNow);}catch(Exception error)when(error is IOException or UnauthorizedAccessException){Diagnostics.Record(error,"Job cleanup");}
             using var form=new StudioForm(preview:false);
             using var updates=new UpdateSession(form);
             form.AttachUpdates(updates);

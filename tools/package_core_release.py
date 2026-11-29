@@ -2,6 +2,7 @@
 import argparse,json,subprocess,zipfile
 from pathlib import Path
 from check_core_release import ROOT,validate
+from check_release import require_absent
 from package_release import tracked_sources
 def package(qmk,destination):
  m=validate();assert not destination.is_relative_to(qmk) and not destination.is_relative_to(ROOT)
@@ -15,7 +16,7 @@ def package(qmk,destination):
   if source.is_file():assert source.read_bytes().replace(b'\r\n',b'\n')==(keymap/source.name).read_bytes().replace(b'\r\n',b'\n')
  common=ROOT/'firmware/common/redblade_usb_watchdog.h'
  assert common.read_bytes().replace(b'\r\n',b'\n')==(keymap/common.name).read_bytes().replace(b'\r\n',b'\n'),'QMK common watchdog differs'
- destination.mkdir(parents=True,exist_ok=True);target=destination/f'redblade-openrgb-core-{m["release"]}-complete-source.zip'
+ target=destination/f'redblade-openrgb-core-{m["release"]}-complete-source.zip';require_absent(target);destination.mkdir(parents=True,exist_ok=True)
  commit=subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'],text=True).strip()
  sources=list(tracked_sources(qmk,qmk))+[(keymap/s.name,(keymap/s.name).relative_to(qmk)) for s in selected if s.is_file()]+[(keymap/common.name,(keymap/common.name).relative_to(qmk))]
  with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:

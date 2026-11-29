@@ -80,7 +80,7 @@ internal sealed partial class StudioForm
             if(updates==null)throw new InvalidOperationException("Update service is unavailable.");
             if(!updates.Firmware.ContainsKey(edition))await updates.Refresh();
             if(!updates.Firmware.TryGetValue(edition,out var image))throw new IOException(T("Latest firmware could not be verified. Select the bundled firmware or retry.","Le dernier firmware n’a pas pu être vérifié. Choisissez la version incluse ou réessayez."));
-            request.FirmwareBase64=Convert.ToBase64String(image.Bytes);request.FirmwareManifestBase64=Convert.ToBase64String(image.Manifest);request.FirmwareSha256=image.Sha256;
+            request.FirmwareBase64=Convert.ToBase64String(image.Bytes);request.FirmwareManifestBase64=Convert.ToBase64String(image.Manifest);request.FirmwareSha256=image.Sha256;request.FirmwareSignature=image.Signature;
         }
         return request;
     }
@@ -88,11 +88,18 @@ internal sealed partial class StudioForm
     {
         if(preview)throw new InvalidOperationException("Hardware disabled in preview.");
         if(connection!="connected"||!generation.HasValue)throw new InvalidOperationException(T("Connect the keyboard and install Full 0.9 or later before applying settings.","Connectez le clavier et installez Full 0.9 ou ultérieur pour appliquer les réglages."));
-        if(installedVersion<new Version(0,15,0)&&config.Profiles.Any(p=>p.HighlightBoost))throw new InvalidOperationException(T("Maximum highlight intensity requires Full 0.15.","Les repères à intensité maximale nécessitent Full 0.15."));
-        if(installedVersion<new Version(0,14,0)&&config.Profiles.Any(p=>p.HighlightDimPercent!=0))throw new InvalidOperationException(T("Modifier background dimming requires Full 0.14.","L’atténuation du fond pour les modificateurs nécessite Full 0.14."));
-        if(installedVersion<new Version(0,12,0)&&(Current.ReactiveStyle>2||Current.ReactiveRate!=0||Current.HighlightMode!=0))throw new InvalidOperationException(T("Extended reaction and modifier highlights require Full 0.12.","La réaction prolongée et les repères des modificateurs nécessitent Full 0.12."));
-        if(installedVersion<new Version(0,11,0)&&(Current.ReactiveStyle!=0||Current.ReactiveWidth!=0))throw new InvalidOperationException(T("Autonomous ripple and wave settings require Full 0.11.","Les ondes et vagues autonomes nécessitent Full 0.11."));
-        if(installedVersion<new Version(0,10,0)&&((Current.Modules&0xC00)!=0||Current.SafetyTimeoutSeconds!=0||Current.CapsWordLayout!=0))throw new InvalidOperationException(T("These optional features require Full 0.10.","Ces options nécessitent Full 0.10."));
+        if(MissingFirmwareFeature(config,installedVersion) is var (en,fr))throw new InvalidOperationException(T(en,fr));
+    }
+    // All four profiles are written on Save; the worker refuses any profile the firmware cannot hold.
+    internal static (string En,string Fr)? MissingFirmwareFeature(StudioConfig config,Version? installed)
+    {
+        bool Any(Func<OnboardProfile,bool> uses)=>config.Profiles.Any(uses);
+        if(installed<new Version(0,15,0)&&Any(p=>p.HighlightBoost))return("Maximum highlight intensity requires Full 0.15.","Les repères à intensité maximale nécessitent Full 0.15.");
+        if(installed<new Version(0,14,0)&&Any(p=>p.HighlightDimPercent!=0))return("Modifier background dimming requires Full 0.14.","L’atténuation du fond pour les modificateurs nécessite Full 0.14.");
+        if(installed<new Version(0,12,0)&&Any(p=>p.ReactiveStyle>2||p.ReactiveRate!=0||p.HighlightMode!=0))return("Extended reaction and modifier highlights require Full 0.12.","La réaction prolongée et les repères des modificateurs nécessitent Full 0.12.");
+        if(installed<new Version(0,11,0)&&Any(p=>p.ReactiveStyle!=0||p.ReactiveWidth!=0))return("Autonomous ripple and wave settings require Full 0.11.","Les ondes et vagues autonomes nécessitent Full 0.11.");
+        if(installed<new Version(0,10,0)&&Any(p=>(p.Modules&0xC00)!=0||p.SafetyTimeoutSeconds!=0||p.CapsWordLayout!=0))return("These optional features require Full 0.10.","Ces options nécessitent Full 0.10.");
+        return null;
     }
     void Patch(JsonElement a)
     {

@@ -25,6 +25,7 @@ internal sealed class JobRequest
     public string FirmwareBase64{get;set;}="";
     public string FirmwareManifestBase64{get;set;}="";
     public string FirmwareSha256{get;set;}="";
+    public string FirmwareSignature{get;set;}="";
     public bool AllowLegacyReset{get;set;}
 }
 internal sealed class JobResult
@@ -101,15 +102,21 @@ internal static class HardwareJobs
         if(!Enum.IsDefined(request.Control)||(request.Operation!=HardwareOperation.Control&&request.Control!=HardwareControl.StopHelpers))throw new InvalidDataException("Invalid hardware control.");
         if(request.Operation==HardwareOperation.Effects) { if(request.EffectSettings==null)throw new InvalidDataException("Missing effect settings."); try{request.EffectSettings.Validate();}catch(ArgumentException error){throw new InvalidDataException("Invalid effect settings.",error);} }
         else if(request.EffectSettings!=null)throw new InvalidDataException("Unexpected effect settings.");
-        bool external=request.FirmwareBase64.Length>0||request.FirmwareManifestBase64.Length>0||request.FirmwareSha256.Length>0;
-        if(external)
-        {
-            if(request.Operation!=HardwareOperation.Flash||request.FirmwareBase64.Length!=87384||request.FirmwareManifestBase64.Length>21848||request.FirmwareManifestBase64.Length==0||request.FirmwareSha256.Length!=64)throw new InvalidDataException("Invalid firmware job payload bounds.");
-            FirmwareImage.Validate(Convert.FromBase64String(request.FirmwareBase64),Convert.FromBase64String(request.FirmwareManifestBase64),request.Edition,request.FirmwareSha256);
-        }
+        ValidateExternal(request,FirmwareSignature.EmbeddedPublicKey());
         if(request.Operation is HardwareOperation.Save or HardwareOperation.Preview)ConfigCodec.Decode(Convert.FromBase64String(request.Payload));
         else if(request.Payload!="")throw new InvalidDataException("Unexpected job payload.");
         if(request.AllowLegacyReset&&request.Operation!=HardwareOperation.Flash)throw new InvalidDataException("Legacy migration consent is only valid for firmware installation.");
+    }
+    // Request files are user-writable: the elevated broker flashes a non-bundled image
+    // only when RedBlade+ signed exactly this edition, binary and manifest.
+    internal static void ValidateExternal(JobRequest request,string? publicPem)
+    {
+        bool external=request.FirmwareBase64.Length>0||request.FirmwareManifestBase64.Length>0||request.FirmwareSha256.Length>0||request.FirmwareSignature.Length>0;
+        if(!external)return;
+        if(request.Operation!=HardwareOperation.Flash||request.FirmwareBase64.Length!=87384||request.FirmwareManifestBase64.Length>21848||request.FirmwareManifestBase64.Length==0||request.FirmwareSha256.Length!=64||request.FirmwareSignature.Length>256)throw new InvalidDataException("Invalid firmware job payload bounds.");
+        byte[] bin=Convert.FromBase64String(request.FirmwareBase64),manifest=Convert.FromBase64String(request.FirmwareManifestBase64);
+        FirmwareImage.Validate(bin,manifest,request.Edition,request.FirmwareSha256);
+        if(!FirmwareSignature.Verify(publicPem,request.FirmwareSignature,request.Edition,bin,manifest))throw new InvalidDataException("Downloaded firmware is not signed by RedBlade+. Use the bundled firmware.");
     }
     internal static JobResult? Poll(string id)
     {
@@ -128,6 +135,8 @@ internal static class HardwareJobs
         settings.Validate();return settings;
     }
     internal static void Cancel(string id)=>File.WriteAllText(Path.Combine(Folder(id),"cancel"),"");
+    // Mirrors the workers that poll the cancel file: effect loops and Flash before programming.
+    internal static bool Cancellable(HardwareOperation operation,bool programming)=>operation is HardwareOperation.Effects or HardwareOperation.TestLighting||operation==HardwareOperation.Flash&&!programming;
     internal static void WriteResult(string directory,JobResult result)
     {
         string temporary=Path.Combine(directory,"result.tmp"),target=Path.Combine(directory,"result.json");
@@ -216,7 +225,17 @@ internal static class HardwareJobs
             result.Success=true;return 0;
         }
         catch(Exception error){result.Success=false;result.Message=string.IsNullOrWhiteSpace(error.Message)?error.GetType().Name:error.Message;try{if(protectedJob!=null)File.WriteAllText(Path.Combine(directory,"diagnostic.log"),Diagnostic(error,result.Stage));}catch{}return 1;}
-        finally{try{result.Done=true;if(result.Success)result.Stage="done";if(protectedJob!=null)WriteResult(directory,result);}finally{try{gate?.Dispose();}finally{protectedJob?.Dispose();}}}
+        finally
+        {
+            try
+            {
+                result.Done=true;if(result.Success)result.Stage="done";
+                if(protectedJob!=null)WriteResult(directory,result);
+                // Busy lock or refused request before staging: still report the cause instead of "worker ended".
+                else if(expectedSid!=null)try{using var report=new ProtectedStaging(id,expectedSid);WriteResult(report.Path,result);}catch(Exception e)when(e is IOException or UnauthorizedAccessException){}
+            }
+            finally{try{gate?.Dispose();}finally{protectedJob?.Dispose();}}
+        }
     }
     static async Task<int> FindRunningKeyboard(CancellationToken ct)
     {
@@ -479,7 +498,7 @@ internal sealed class JobGate:IDisposable
             }
             catch(Exception e){failure=e;try{ready.Set();}catch(ObjectDisposedException){}}
         }){IsBackground=true};thread.Start();ready.Wait();
-        if(failure!=null){thread.Join();release.Dispose();throw new IOException("Cannot acquire hardware job lock.",failure);}
+        if(failure!=null){thread.Join();release.Dispose();throw new IOException(failure is IOException?failure.Message:"Cannot acquire hardware job lock.",failure);}
     }
     public void Dispose(){release.Set();thread.Join();release.Dispose();}
 }
@@ -689,7 +708,10 @@ internal sealed class RgbSession:IDisposable
         }
         int selected=ManagedPortAvailable;
         await StartManagedForSetup(sid,selected,progress,ct);
+        // The broker starts it elevated: an effect's server must not be relaunched by Restore.
+        keepManaged=KeepManagedAfter(HardwareOperation.Effects);
     }
+    internal static bool KeepManagedAfter(HardwareOperation operation)=>operation==HardwareOperation.SetupOpenRgb;
     internal async Task PauseOpenRgbForEffects(CancellationToken ct)
     {
         if(serviceWasRunning||serviceStartedForEffects)await OpenRgbService.SetRunning(false,ct);
@@ -705,7 +727,8 @@ internal sealed class RgbSession:IDisposable
         if(!paused)return;var errors=new List<Exception>();using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(45));
         int session=Process.GetCurrentProcess().SessionId;
         int managedId=managedProcess?.Id??-1;
-        if(managedProcess!=null&&!keepManaged&&!managedProcess.HasExited){managedProcess.Kill();await managedProcess.WaitForExitAsync(timeout.Token);}
+        // A failed stop must not skip restoring the user's service and applications.
+        try{if(managedProcess!=null&&!keepManaged&&!managedProcess.HasExited){managedProcess.Kill();await managedProcess.WaitForExitAsync(timeout.Token);}}catch(Exception error){errors.Add(error);}
         var existing=apps.Select(a=>a.Name).Distinct().ToDictionary(name=>name,name=>Process.GetProcessesByName(name).Count(p=>{using(p)return p.SessionId==session&&p.Id!=managedId;}));
         try{if(serviceStartedForEffects)await OpenRgbService.SetRunning(false,timeout.Token);if(serviceWasRunning)await OpenRgbService.SetRunning(true,timeout.Token);foreach(var app in apps.Where(a=>a.Name=="OpenRGB"))Start(app,existing);}catch(Exception error){errors.Add(error);}
         foreach(int restoredPort in originalSdkPorts)

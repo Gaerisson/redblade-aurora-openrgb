@@ -11,6 +11,44 @@ from check_fn_map import check as check_fn
 ROOT=Path(__file__).resolve().parents[1]
 
 
+def require_absent(*paths):
+    # Published assets are never overwritten; Full and Core may share an output folder.
+    existing = [str(p) for p in paths if p.exists()]
+    if existing:
+        raise FileExistsError('Release asset already exists: ' + ', '.join(existing))
+
+
+def require_version(actual, expected):
+    if actual is None:
+        raise ValueError('Executable has no version resource')
+    if actual.split('.')[:3] != expected.split('.'):
+        raise ValueError(f'Executable version {actual} differs from project version {expected}')
+
+
+def file_version(path):
+    # Windows FileVersion resource (Studio's assembly version), or None.
+    import ctypes
+    from ctypes import wintypes
+    api = ctypes.WinDLL('version')
+    size = api.GetFileVersionInfoSizeW(str(path), None)
+    if not size:
+        return None
+    data = ctypes.create_string_buffer(size)
+    if not api.GetFileVersionInfoW(str(path), 0, size, data):
+        return None
+    info, length = ctypes.c_void_p(), wintypes.UINT()
+    if not api.VerQueryValueW(data, '\\', ctypes.byref(info), ctypes.byref(length)) or length.value < 52:
+        return None
+    words = ctypes.cast(info, ctypes.POINTER(wintypes.DWORD))
+    ms, ls = words[2], words[3]  # VS_FIXEDFILEINFO.dwFileVersionMS / LS
+    return f'{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}'
+
+
+def write_sha256sums(path, files):
+    # LF only: `sha256sum -c` on Linux treats a CR as part of the file name.
+    path.write_bytes(''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in files).encode('utf-8'))
+
+
 def ram_usage(elf, nm_tool='arm-none-eabi-nm'):
     report=subprocess.check_output([str(nm_tool),'-n',str(elf)],text=True)
     symbols={name:int(address,16) for address,name in re.findall(r'^([0-9a-fA-F]+)\s+\w\s+(\S+)',report,re.M)}

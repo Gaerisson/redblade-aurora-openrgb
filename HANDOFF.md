@@ -1,41 +1,44 @@
 # HANDOFF
-- Date : 2026-11-28
-- Dernier assistant : Codex (reconstitué par Claude Code depuis l'historique)
-- Branche : feat/studio-color-lab | commit : 85d9c36 (arbre propre avant ce handoff, à jour avec origin)
+- Date : 2026-11-29
+- Dernier assistant : Claude Code (Opus 5.5)
+- Branche : feat/studio-color-lab | commit : 0642fd5 + lots 1-3 d'audit + signature firmware NON COMMITÉS
 
 ## Objectif
-Faire évoluer RedBlade+ (firmware Full/Core + Studio) pour le Red Blade Full Size ISO. Dernière demande utilisateur : raccourci Fn pour désactiver toutes les touches (fond rouge/noir, touche de raccourci clignotante).
+Faire évoluer RedBlade+ (firmware Full/Core + Studio) pour le Red Blade Full Size ISO. Demande en cours : audit complet du projet puis corrections par lots.
 
 ## Plan actif
-docs/superpowers/plans/2026-11-28-keyboard-lock.md (spec : docs/superpowers/specs/2026-11-28-keyboard-lock-design.md). Ses 3 tâches de code sont cochées ; la case « Commit/push, build final, publication » est restée décochée alors que le travail semble fait (à confirmer).
+Audit 2026-11-29 (résultats dans la conversation, résumés ici) :
+- Lots 1 et 2 (faits, non commités) : voir « Terminé ».
+- Reste du lot 2, à décider : rotation/gestion des sauvegardes VIA privées (jamais supprimées automatiquement : suppression de données = accord utilisateur) ; tests de contenu des zips de release (nécessitent un arbre QMK).
+- Lot 3 (sécurité) : fait. Canal broker traité par la signature des firmwares (plan docs/superpowers/plans/2026-11-29-firmware-signing.md, exécuté ; journal .superpowers/sdd/2026-11-29-firmware-signing/progress.md). Reste possible : OpenRGB géré de la configuration lancé avec le jeton utilisateur (test matériel requis).
+- Firmware (faible, optionnel, nécessite rebuild + flash) : `redblade_rgb_replay` devrait appeler `typing_clear()` (redblade_rgb.c:154) ; sinon Fn+F5 pendant un fondu réactif blanc donne des couleurs fausses en fin d'animation (débordement de `strength` dans typing_color).
+- Plan antérieur docs/superpowers/plans/2026-11-28-keyboard-lock.md : dernière case « Commit/push, build final, publication » encore décochée.
 
 ## Terminé
-- 0.16.0 : verrouillage clavier Fn+L (fond rouge) / Fn+Maj+L (noir), L clignote, Fn+L puis relâcher pour déverrouiller (CHANGELOG, commit 85d9c36).
-- Avant : 0.15.0 intensité maximale des surbrillances modifieurs ; 0.14.x atténuation du fond (spotlight) ; audit luminosité (docs/RGB_BRIGHTNESS.md).
-- Selon l'historique Codex : release stable v0.16.0 publiée sur GitHub (EXE, BIN, sources) et CI verte (windows-tools, protocol, firmware-build). Non revérifié ici (à confirmer : `gh release view v0.16.0`).
+- Lot 1 (2026-11-29) : Studio ne retélécharge plus l'exe (54 Mo) ni les firmwares toutes les 10 min si le cache vérifié correspond au digest publié (`UpdateService.CanReuse`) ; erreurs d'assets (InvalidData/KeyNotFound…) isolées, échec logiciel n'empêche plus la préparation firmware (`IsAssetError`) ; broker remis à null avant relance (refus UAC ne bloque plus le matériel) ; `RgbSession.Restore` relance OpenRGB/Aurora même si l'arrêt du processus géré échoue ; UI : bandeau d'erreur effacé au succès suivant / quand l'hôte efface l'erreur, cases et listes resynchronisées si `patchProfile` échoue, envois `updateEffect` regroupés (80 ms), dialogue de mise à jour toujours fermable ; SHA256SUMS écrit en LF (`check_release.write_sha256sums`).
+- Signature firmware (2026-11-29) : ECDSA P-256 (`app/FirmwareSignature.cs`), message signé = édition + release + SHA-256 BIN + SHA-256 manifest ; le broker (`HardwareJobs.ValidateExternal`) et l'updater (`<bin>.sig`) refusent tout firmware téléchargé non signé ; firmware inclus, procédure constructeur et SonixFlasher manuel inchangés ; CLI `--generate-signing-key` (dossier propriétaire seul, hors checkout Git, mot de passe `REDBLADE_SIGNING_KEY_PASSWORD`), `--sign-firmware`, `--verify-firmware-signature` ; packager Studio exige et vérifie les deux `.sig` ; docs STUDIO_RELEASE/INSTALL EN+FR, CHANGELOG « Unreleased ». CLÉ DE PRODUCTION NON GÉNÉRÉE : sans `app/Resources/firmware-signing-public.pem`, Studio refuse tout firmware téléchargé. Mineurs différés : message « réessayer » pour release non signée (StudioActions.cs:81), catch CLI incomplet, `--sign-firmware` sans validation d'entrée, paire de clés incomplète possible, mot de passe laissé dans $env par la recette doc.
+- Lot 3 (2026-11-29) : l'OpenRGB géré, lancé élevé pour un effet, n'est plus relancé par Restore après l'effet (`RgbSession.KeepManagedAfter` : seulement SetupOpenRgb) ; préversions désactivées par défaut (préférences déjà enregistrées conservées) ; `JobCleanup.IsProtectedJobName` exclut explicitement l'installation OpenRGB gérée (`RedBladePlusStudio-job-openrgb-1.1-*`).
+- Lot 2 (2026-11-29) : `JobCleanup` purge les jobs de plus de 24 h sans sauvegarde privée (Studio au démarrage pour `%LOCALAPPDATA%\RedBladePlusStudio\Jobs` et `Sessions` ; broker élevé pour `%ProgramData%\RedBladePlusStudio-job-*`, uniquement les dossiers possédés par Administrateurs, sans suivre de liens) ; bouton Annuler affiché seulement si le job lit le fichier cancel (`HardwareJobs.Cancellable`, champ `job.cancellable`) ; échec avant staging (verrou pris, requête refusée) écrit quand même result.json, message du verrou explicite ; exigences firmware 0.10–0.15 vérifiées sur les 4 profils (`StudioForm.MissingFirmwareFeature`) ; scripts de release : refus d'écraser un asset existant (`require_absent`), version de l'exe = version du csproj (`file_version`/`require_version`), timeout 600 s du self-test ; UI : message dédié « sélectionnez des touches » séparé de la palette (`effectValidity`), sélection propagée à un effet « touches sélectionnées » actif, Ctrl+Z/Y ignorés quand un dialogue est ouvert. Surveillance sonixflasher : déjà présente (message après 30 s, jamais tué), non modifiée.
+- 0.16.0 : verrouillage clavier Fn+L / Fn+Maj+L (commit 85d9c36). Release v0.16.0 publiée selon l'historique Codex (non revérifié).
 
-## En cours
-Rien d'identifié ; aucun changement de code non commité.
-
-## Fichiers modifiés (non commités inclus)
-- Non commités : AGENTS.md, CLAUDE.md, HANDOFF.md (ajoutés par ce handoff).
-- Dernier commit 85d9c36 : firmware/aurora_via, app/ (Studio, Web), docs/SHORTCUTS*, guides PNG/SVG, CHANGELOG.
+## Fichiers modifiés (non commités)
+app/ : Updates.cs, UpdateSession.cs, UpdateTests.cs, HardwareBroker.cs, HardwareBrokerTests.cs, HardwareJobs.cs, Program.cs, SelfTests.cs, StudioActions.cs, StudioForm.cs, StudioJobs.cs, EditorTests.cs, JobCleanup.cs (nouveau), JobCleanupTests.cs (nouveau), Web/app.js, Web/tests/studio.test.cjs ; tools/ : check_release.py, package_release.py, package_studio_release.py, package_core_release.py ; tests/test_tools.py ; HANDOFF.md.
 
 ## Décisions importantes
-- Studio/Full 0.16.0 ; Core reste 0.12.1 (BIN inchangé) ; schéma de profil 1696 octets inchangé.
-- Verrouillage runtime uniquement (non sauvegardé), effacé à la suspension USB ; récupération Fn+L physique conservée après remap VIA ; proxy de driver hôte en flash, aucun buffer/timer RGB ajouté ; SRAM restante >= 64 octets.
+- Studio/Full 0.16.0 ; Core 0.12.1 ; schéma de profil 1696 octets inchangé. Lot 1 sans changement firmware.
+- Anti-AFK arrêté par le délai de sécurité optionnel : comportement voulu et testé (tests/options_test.c), pas un bug.
 - Flash jamais automatique ; bootloader physique requis.
 
-## Tests
-- Rapporté par l'historique Codex : Studio `--self-test` 124 assertions OK, interactions WebView2 OK, CI GitHub verte sur 85d9c36. Non relancé par Claude Code.
-- Tests matériels 0.16 : aucun (le clavier n'est pas encore flashé en Full 0.16).
+## Tests (2026-11-29, Claude Code)
+- Après signature firmware : python 20 OK ; node 30/30 ; publish OK ; `--self-test` PASS ; `--ui-self-test` PASS ; essai CLI réel (clé jetable) OK. Attention : `dotnet build` sans `-r` sort dans bin/Release/net10.0-windows (pas win-x64). Avant : `node --test app/Web/tests/*.cjs` 30/30 OK ; `python -m unittest discover -s tests -p "test_*.py"` 19 OK ; `dotnet publish` Release win-x64 sans erreur ; `--self-test` PASS (124 assertions + suites update, purge, annulation, exigences 4 profils) ; `--ui-self-test` PASS.
+- Non relancés : suites C firmware hôte (firmware inchangé), `check_release.py`, CI. `windows_tools_test.ps1` non exécutable ici (exige PowerShell 7, absent).
+- Non testés (chemins admin/réels) : purge protégée par le broker élevé, result.json écrit sur verrou pris, refus UAC réel, échec réel de Kill OpenRGB, cycle de mise à jour 10 min.
+- Tests matériels 0.16 : aucun.
 
 ## Bugs connus / risques
-- Full 0.16 jamais flashé ni validé physiquement ; veille/réveil et extinction physique non testés.
-- Correctif 0.14.1 (scintillement) : confirmé par l'utilisateur d'après l'historique ; 0.15 physique non confirmée (à confirmer).
-- docs/STUDIO_RELEASE.md décrit encore 0.11 (daté).
-- Installation OpenRGB sur PC vierge et acceptation physique du Core non vérifiées.
-- tests/*.exe, __pycache__, app/bin, obj, publish présents dans l'arbre : vérifier qu'ils sont ignorés par Git (à confirmer).
+- Full 0.16 jamais flashé ni validé physiquement.
+- docs/STUDIO_RELEASE.md décrit encore 0.11 ; make-feature-visual.py affiche « 0.12 ».
+- Build outputs (app/bin, obj, publish, tests/*.exe) : vérifiés ignorés par Git.
 
 ## Prochaine action
-Flasher Full 0.16.0 via Studio > Setup (sauvegarde VIA d'abord, bootloader physique Fn+Esc 2 s), puis valider Fn+L / Fn+Maj+L, déverrouillage, veille USB et Aurora, et consigner le résultat (CHANGELOG / docs matériel). Ensuite : cocher la dernière case du plan et mettre à jour docs/STUDIO_RELEASE.md.
+Commiter (accord utilisateur requis). Puis générer la clé de signature de production (docs/STUDIO_RELEASE.md « Firmware signing »), commiter la clé publique, signer les BIN de la prochaine release. Indépendamment : flasher et valider Full 0.16.0 sur le clavier.

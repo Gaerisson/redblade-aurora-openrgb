@@ -15,6 +15,13 @@ internal static class EditorTests
             bool rejected=false;try{KeyboardEditing.WithColors(original,invalid);}catch(InvalidDataException){rejected=true;}
             Check(rejected&&ProfileFile.Save(original).SequenceEqual(before),"invalid batch is rejected atomically");
         }
+        // Firmware requirements cover all four onboard profiles, not only the active one.
+        var inactive=StudioConfig.Default();inactive.Profiles[2].ReactiveStyle=3;
+        Check(StudioForm.MissingFirmwareFeature(inactive,new Version(0,11,0))?.En.Contains("Full 0.12")==true,"inactive profile extended reaction needs Full 0.12");
+        Check(StudioForm.MissingFirmwareFeature(inactive,new Version(0,12,0))==null,"Full 0.12 accepts extended reaction");
+        var legacy=StudioConfig.Default();legacy.Profiles[3].SafetyTimeoutSeconds=30;
+        Check(StudioForm.MissingFirmwareFeature(legacy,new Version(0,9,0))?.En.Contains("Full 0.10")==true,"inactive profile safety timeout needs Full 0.10");
+        Check(StudioForm.MissingFirmwareFeature(StudioConfig.Default(),new Version(0,9,0))==null,"default profiles work on Full 0.9");
         var dim=StudioConfig.Default();dim.Profiles[0].Keys[0]=new Hsv(45,123,16);dim.Profiles[0].Keys[1]=new Hsv(12,200,0);
         var intense=KeyboardEditing.WithMaximumIntensity(dim,new[]{0,1});
         Check(intense.Profiles[0].Keys[0]==new Hsv(45,123,255)&&intense.Profiles[0].Keys[1]==dim.Profiles[0].Keys[1],"maximize preserves hue/saturation and intentional off colors");

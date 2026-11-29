@@ -72,6 +72,7 @@ internal static class StudioText
         ["RGB restoration needs attention."]="La restauration RVB nécessite votre attention.",
         ["Original keyboard lighting could not be fully restored."]="L’éclairage initial du clavier n’a pas pu être entièrement restauré.",
         ["Another Studio hardware job is already running."]="Une autre opération matérielle Studio est déjà en cours.",
+        ["Downloaded firmware is not signed by RedBlade+. Use the bundled firmware."]="Le firmware téléchargé n’est pas signé par RedBlade+. Utilisez le firmware inclus.",
         ["This explicit hardware job requires administrator access to pause the OpenRGB service."]="Cette opération nécessite les droits administrateur pour mettre le service OpenRGB en pause.",
         ["Core has no onboard Studio configuration. Install Full to enable it."]="Core ne dispose pas de configuration Studio intégrée. Installez Full pour l’activer.",
         ["This firmware needs the bundled Full upgrade before profile operations."]="Ce micrologiciel doit être mis à jour vers la version Full intégrée avant toute opération sur les profils.",

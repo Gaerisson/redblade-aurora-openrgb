@@ -16,6 +16,10 @@ internal static class HardwareBrokerTests
         Reject(()=>HardwareBroker.QueueContents("../arbitrary",nonce));
         var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         Check(HardwareBroker.AcceptOnce(seen,id)&&!HardwareBroker.AcceptOnce(seen,id.ToUpperInvariant()),"replay rejected");
+        // Only operations that read the cancel file may offer Cancel.
+        Check(HardwareJobs.Cancellable(HardwareOperation.Effects,false)&&HardwareJobs.Cancellable(HardwareOperation.TestLighting,false)&&HardwareJobs.Cancellable(HardwareOperation.Flash,false),"effects and pre-programming flash are cancellable");
+        Check(!HardwareJobs.Cancellable(HardwareOperation.Flash,true),"programming is never cancellable");
+        Check(!HardwareJobs.Cancellable(HardwareOperation.Read,false)&&!HardwareJobs.Cancellable(HardwareOperation.Save,false)&&!HardwareJobs.Cancellable(HardwareOperation.SetupOpenRgb,false),"short or OpenRGB setup jobs hide Cancel");
         string path=Environment.ProcessPath!;
         Check(StartupIntegration.Command(@"C:\Program Files\RedBladePlus\Studio.exe")=="\"C:\\Program Files\\RedBladePlus\\Studio.exe\"","startup executable is quoted without shell arguments");
         foreach(string invalid in new[]{"relative.exe",@"C:\Studio.exe\"+"\" --worker",@"C:\Studio.cmd","C:\\Studio\n.exe"})Reject(()=>StartupIntegration.Command(invalid));

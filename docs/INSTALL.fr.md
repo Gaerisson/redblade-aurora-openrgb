@@ -88,6 +88,8 @@ La référence actuelle est [SonixFlasherC](https://github.com/SonixQMK/SonixFla
 
 Pour revenir au firmware constructeur, suivre la [procédure Designed by GG](https://designedby.gg/qmk-installateur-simplifie/) et utiliser l'archive officielle **Red Blade Full Size**. Le fabricant demande de repasser par le firmware d'origine avant d'utiliser ses installateurs de mise à jour QMK.
 
+Studio n'installe un firmware RedBlade+ téléchargé que s'il est signé par RedBlade+. Le firmware inclus dans Studio, la procédure constructeur ci-dessus et l'utilisation manuelle de SonixFlasher ne sont pas concernés : le bootloader du clavier ne vérifie aucune signature.
+
 ## Configuration Windows
 
 OpenRGB doit contenir le contrôleur **QMK VialRGB Devices** (version vérifiée sur le PC de préparation : OpenRGB 1.1). Ajouter dans ses réglages VialRGB : nom `Designed by GG Red Blade FS (VialRGB)`, VID `0x320F`, PID `0x5136`, puis redémarrer complètement OpenRGB.

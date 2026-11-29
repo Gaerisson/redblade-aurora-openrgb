@@ -177,4 +177,49 @@ class ToolTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):benchmark.hid_round_trips(Device(),10)
 
 
+
+
+class Sha256SumsTests(unittest.TestCase):
+    def test_sums_use_lf_line_endings_for_sha256sum(self):
+        with tempfile.TemporaryDirectory() as folder:
+            asset=Path(folder)/'a.bin';asset.write_bytes(b'abc');sums=Path(folder)/'SHA256SUMS'
+            check_release.write_sha256sums(sums,[asset])
+            self.assertEqual(sums.read_bytes(),b'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  a.bin\n')
+
+
+class ReleaseGuardTests(unittest.TestCase):
+    def test_existing_release_assets_are_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as folder:
+            exe,sums=Path(folder)/'RedBladePlus-Studio.exe',Path(folder)/'SHA256SUMS'
+            check_release.require_absent(exe,sums)
+            exe.write_bytes(b'published')
+            with self.assertRaisesRegex(FileExistsError,'RedBladePlus-Studio.exe'):
+                check_release.require_absent(exe,sums)
+
+    def test_executable_version_must_match_project_version(self):
+        check_release.require_version('0.16.0.0','0.16.0')
+        with self.assertRaisesRegex(ValueError,'0.15.2.0.*0.16.0'):
+            check_release.require_version('0.15.2.0','0.16.0')
+        with self.assertRaisesRegex(ValueError,'no version'):
+            check_release.require_version(None,'0.16.0')
+
+    def test_studio_release_requires_firmware_signatures_before_writing(self):
+        import package_studio_release
+        with tempfile.TemporaryDirectory() as folder:
+            dist=Path(folder)/'dist';dist.mkdir()
+            for name in ('redblade-fs-aurora-via.bin','redblade-fs-openrgb-core.bin'):(dist/name).write_bytes(b'bin')
+            (dist/'redblade-fs-aurora-via.bin.sig').write_text('sig\n',encoding='ascii')
+            output=Path(folder)/'out'
+            with self.assertRaisesRegex(ValueError,r'redblade-fs-openrgb-core\.bin\.sig'):
+                package_studio_release.required_signatures(Path(folder))
+            self.assertFalse(output.exists())
+            (dist/'redblade-fs-openrgb-core.bin.sig').write_text('sig\n',encoding='ascii')
+            self.assertEqual([p.name for p in package_studio_release.required_signatures(Path(folder))],['redblade-fs-aurora-via.bin.sig','redblade-fs-openrgb-core.bin.sig'])
+
+    @unittest.skipUnless(sys.platform=='win32','Windows version resources')
+    def test_reads_windows_file_version(self):
+        self.assertRegex(check_release.file_version(Path(sys.executable)) or '',r'^\d+\.\d+\.\d+\.\d+$')
+
+
+
 if __name__=='__main__': unittest.main()

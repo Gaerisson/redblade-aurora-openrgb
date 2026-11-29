@@ -16,7 +16,7 @@ internal sealed partial class StudioForm:Form
     string firmware="",connection="offline",currentPage="keyboard",previewPage="keyboard",lastError="",openRgbStatus="";bool redbladeFound;int sdkPort=6742;Version? installedVersion;
     static readonly Version BundledVersion=FirmwareImage.Load("full").Version;
     static readonly Version BundledCoreVersion=FirmwareImage.Load("core").Version;
-    UpdateSession? updates;JobResult? job;string? jobId;Task? runningJob;EffectSettings effect=new("wave","#DD002B","#FFFFFF",40,180);
+    UpdateSession? updates;JobResult? job;string? jobId;HardwareOperation? jobOperation;Task? runningJob;EffectSettings effect=new("wave","#DD002B","#FFFFFF",40,180);
     internal bool IsHardwareBusy=>busy||Transitioning;
     internal bool HasUnsavedChanges=>dirty;
     internal bool IsFrench=>french;
@@ -100,7 +100,7 @@ internal sealed partial class StudioForm:Form
         editor=new{history.CanUndo,history.CanRedo},
         profile=new{Current.Modules,Current.Master,Current.DefaultMode,Current.TimeoutSeconds,Current.TurboRate,Current.RecorderSpeed,Current.TrailFrames,Current.CapsWordLayout,Current.ReactiveStyle,Current.ReactiveWidth,Current.ReactiveRate,Current.HighlightMode,Current.HighlightDimPercent,Current.HighlightBoost,safetyTimeoutSeconds=Current.SafetyTimeoutSeconds==0?30:Current.SafetyTimeoutSeconds,keys=Current.Keys,effects=Current.Effects},
         layout=KeyboardLayout.Load(),updates=new{status=updates?.Status??"",availableVersion=updates?.Check?.SoftwareNewer==true?updates.Check.Offer?.Version.ToString():null,softwareReady=updates?.Software!=null,preferences=updates?.Preferences??new UpdatePreferences()},
-        job=job==null?null:new{job.Stage,job.Done,job.Success,job.Programming,message=StudioText.Localize(job.Message,french,job.Done&&!job.Success),diagnostic=job.Message,job.Firmware,job.BackupDirectory},softwareEffect=new{active=effectActive,settings=effect,effect.Preset,effect.Color1,effect.Color2,effect.Speed,effect.Brightness}
+        job=job==null?null:new{job.Stage,job.Done,job.Success,job.Programming,message=StudioText.Localize(job.Message,french,job.Done&&!job.Success),diagnostic=job.Message,job.Firmware,job.BackupDirectory,cancellable=jobOperation!=null&&HardwareJobs.Cancellable(jobOperation.Value,job.Programming)},softwareEffect=new{active=effectActive,settings=effect,effect.Preset,effect.Color1,effect.Color2,effect.Speed,effect.Brightness}
     };
     internal void SendState(){if(IsDisposed)return;if(InvokeRequired){BeginInvoke((Action)SendState);return;}Post(new{type="state",state=Snapshot()});}
     void Changed(){ConfigCodec.Validate(config);dirty=true;SaveDraft();SendState();}

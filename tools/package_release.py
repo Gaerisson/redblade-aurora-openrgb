@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import zipfile
-from check_release import ROOT, validate
+from check_release import ROOT, validate, write_sha256sums, require_absent
 from prepare_firmware import patched_driver
 
 
@@ -49,6 +49,7 @@ def package(qmk, destination, native):
     if not native.is_file(): raise RuntimeError('Build the Windows native benchmark first')
     if hashlib.sha256(native.read_bytes()).hexdigest()!=manifest['native_benchmark']['sha256']:
         raise RuntimeError('Native benchmark differs from its manifest digest')
+    require_absent(*(destination/name for name in (f'redblade-plus-{tag}.zip',f'redblade-plus-{tag}-complete-source.zip','redblade-fs-aurora-via.bin','manifest.json','redblade-plus.png',native.name,'SHA256SUMS')))
     destination.mkdir(parents=True,exist_ok=True)
     project=destination/f'redblade-plus-{tag}.zip'
     subprocess.run(['git','-C',str(ROOT),'archive','--format=zip',f'--prefix=redblade-plus-{tag}/',f'--output={project}','HEAD'],check=True)
@@ -76,7 +77,7 @@ def package(qmk, destination, native):
         if source.resolve()!=target.resolve(): shutil.copy2(source,target)
         assets.append(target)
     sums=destination/'SHA256SUMS'
-    sums.write_text(''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in assets),encoding='utf-8')
+    write_sha256sums(sums,assets)
     with zipfile.ZipFile(bundle) as archive:
         assert not any('/.git/' in n or '/.build/' in n or '__pycache__' in n or 'via-backup' in n for n in archive.namelist())
     return dict(commit=commit,tag=tag,qmk_source_files=count,assets=[dict(name=p.name,bytes=p.stat().st_size) for p in [*assets,sums]])

@@ -33,7 +33,9 @@ internal static class HardwareDiagnostics
         var image=FirmwareImage.Validate(binary,manifest,"full",hash);
         if(image.Bytes.Length!=65536)throw new Exception("Validated firmware size mismatch.");
         var request=new JobRequest{Operation=HardwareOperation.Flash,RequestingUserSid="S-1-5-21-1-2-3-1001",FirmwareBase64=Convert.ToBase64String(binary),FirmwareManifestBase64=Convert.ToBase64String(manifest),FirmwareSha256=hash};
-        HardwareJobs.Validate(request);
+        // Unsigned external firmware never reaches the elevated flasher.
+        bool unsigned=false;try{HardwareJobs.ValidateExternal(request,null);}catch(InvalidDataException){unsigned=true;}
+        if(!unsigned)throw new Exception("Unsigned external firmware was accepted.");
         binary[^1]^=1;bool rejected=false;
         try{FirmwareImage.Validate(binary,manifest,"full",hash);}catch(InvalidDataException){rejected=true;}
         if(!rejected)throw new Exception("Corrupt external firmware was accepted.");
