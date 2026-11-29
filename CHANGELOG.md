@@ -2,7 +2,9 @@
 
 All new release notes are written in English. Version 0.x is experimental; hardware validation is recorded separately from build and host-test results.
 
-## Unreleased - Studio audit fixes and signed firmware
+## 0.17.0 - Studio audit fixes and signed firmware
+
+- Studio 0.17.0 bundles the unchanged Full 0.16.0 and Core 0.12.1 firmware; no keyboard update is needed.
 
 - Studio installs a downloaded firmware only if it carries a RedBlade+ ECDSA P-256 signature (`<bin>.sig` release asset, checked by the updater and by the elevated hardware broker). Bundled firmware, the manufacturer restore procedure and manual SonixFlasher use are unchanged. Releases up to v0.16.0 are unsigned, so Studio uses its bundled firmware for them. New maintainer commands: `--generate-signing-key`, `--sign-firmware`, `--verify-firmware-signature`. The release public key is now embedded, and the current Full 0.16.0 and Core 0.12.1 BINs ship with signatures. An unsigned release now says so instead of suggesting a retry.
 - The updater no longer downloads the Studio executable and firmware again every 10 minutes when a verified copy is already prepared. A release with a missing asset no longer blocks firmware preparation.

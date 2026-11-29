@@ -3,7 +3,7 @@
 Firmware SonixQMK (C) + RedBlade+ Studio (C#/.NET 10 WinForms + WebView2, JS/HTML) pour le clavier Designed by GG Red Blade Full Size ISO (USB `320F:5136`, SN32F248B, 109 LEDs). Autres modèles (Red Blade 75) non supportés. Dépôt GitHub : Gaerisson/redblade-aurora-openrgb.
 
 ## Structure
-- `app/` : Studio (`RedBladePlus.Studio.csproj`, Version 0.16.0), `Web/` (UI JS/CSS), `*Tests.cs` + `SelfTests.cs` (tests intégrés), `build.ps1`, `README.md`.
+- `app/` : Studio (`RedBladePlus.Studio.csproj`, Version 0.17.0), `Web/` (UI JS/CSS), `*Tests.cs` + `SelfTests.cs` (tests intégrés), `build.ps1`, `README.md`.
 - `firmware/aurora_via/`, `firmware/common/` : firmware Full (RedBlade+ Full) ; Core = édition OpenRGB minimale.
 - `tests/` : tests C hôte (`*_test.c`, stubs QMK) et Python (`test_*.py`) ; `app/Web/tests/*.cjs` : tests JS.
 - `tools/` : `build.sh` (QMK épinglé), `package_release.py`, `package_core_release.py`, `package_studio_release.py`, `check_*.py`, `redblade.py`.
@@ -19,7 +19,7 @@ Firmware SonixQMK (C) + RedBlade+ Studio (C#/.NET 10 WinForms + WebView2, JS/HTM
 - CI : `.github/workflows/test.yml` (jobs windows-tools, protocol, firmware-build).
 
 ## Règles propres
-- Versions Studio et firmware indépendantes (0.16 : Full 0.16.0, Core 0.12.1). Ne pas écraser les assets de releases publiées.
+- Versions Studio et firmware indépendantes (Studio 0.17.0 : Full 0.16.0, Core 0.12.1 ; firmware téléchargé signé, voir docs/STUDIO_RELEASE.md). Ne pas écraser les assets de releases publiées.
 - Changement de raccourci : mettre à jour ensemble `fn-shortcuts.json`, `docs/SHORTCUTS.md` (+ `.fr`) et les tests. Docs EN/FR en parallèle ; CHANGELOG en anglais.
 - Firmware : travail coopératif borné, conserver le timer matrice/PWM partagé, pas de timer/interruption/buffer RGB en plus, surveiller flash/RAM (SRAM restante >= 64 octets pour Full), schéma de profil 1696 octets inchangé sauf décision explicite. Raw HID doit rester fonctionnel.
 - Flash : jamais automatique ; bootloader physique requis (Fn+Esc 2 s) ; sauvegarde VIA privée avant flash ; fermer VIA/OpenRGB pendant l'accès HID (Raw HID partagé).
