@@ -131,9 +131,10 @@ internal sealed class UpdateService : IDisposable
         string hash = Convert.ToHexString(SHA256.HashData(bytes));
         if (!Version.TryParse((m.GetProperty("release").GetString() ?? "").TrimStart('v'), out var firmwareVersion) || firmwareVersion > offer.Version || bytes.Length != 65536 || !bytes.AsSpan(65532, 4).SequenceEqual(new byte[] { 0x55, 0x55, 0xaa, 0xaa }) || m.GetProperty("binary_bytes").GetInt32() != 65536 || m.GetProperty("edition").GetString() != edition || m.GetProperty("board").GetString() != "Designed by GG Redblade FS ISO" || m.GetProperty("mcu").GetString() != "SN32F248B" || m.GetProperty("usb_vid").GetString() != "320f" || m.GetProperty("usb_pid").GetString() != "5136" || m.GetProperty("led_count").GetInt32() != 109 || !hash.Equals(m.GetProperty("sha256").GetString(), StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Firmware identity, version, edition, length or SHA-256 mismatch.");
         // Checked last so manifest/board errors stay specific; releases before signing have no .sig.
+        if (!offer.Assets.ContainsKey(binary + ".sig")) throw new UnsignedFirmwareException("Downloaded firmware is not signed by RedBlade+. Use the bundled firmware.");
         var signatureAsset = Asset(offer, binary + ".sig"); await VerifyPublishedSum(offer, signatureAsset, cancel);
         string signature = Encoding.ASCII.GetString(await Download(signatureAsset, 256, cancel)).Trim();
-        if (!FirmwareSignature.Verify(firmwarePublicKey, signature, edition, bytes, metadata)) throw new InvalidDataException("Downloaded firmware is not signed by RedBlade+. Use the bundled firmware.");
+        if (!FirmwareSignature.Verify(firmwarePublicKey, signature, edition, bytes, metadata)) throw new UnsignedFirmwareException("Downloaded firmware is not signed by RedBlade+. Use the bundled firmware.");
         return new(bytes, metadata, edition, firmwareVersion, hash, signature);
     }
     internal async Task<PreparedSoftware> DownloadSoftwareAsync(UpdateOffer offer, CancellationToken cancel = default)

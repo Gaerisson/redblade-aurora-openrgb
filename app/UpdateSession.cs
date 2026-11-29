@@ -27,6 +27,8 @@ internal sealed class UpdateSession:IDisposable
     internal UpdateCheck? Check{get;private set;}
     internal PreparedSoftware? Software{get;private set;}
     internal Dictionary<string,DownloadedFirmware> Firmware{get;}=new();
+    // Editions whose latest release has no valid RedBlade+ signature (retrying cannot help).
+    internal HashSet<string> UnsignedFirmware{get;}=new(StringComparer.Ordinal);
     internal bool HardwareBusy{get;set;}
     internal bool WizardOpen{get;set;}
     internal bool NoticeOpen{get;set;}
@@ -74,8 +76,8 @@ internal sealed class UpdateSession:IDisposable
             if(Check.Offer!=null)
             {
                 foreach(string edition in new[]{"full","core"})
-                    try{if(!UpdateService.CanReuse(Firmware.GetValueOrDefault(edition),Check.Offer))Firmware[edition]=await service.DownloadFirmwareAsync(Check.Offer,edition,lifetime.Token);}
-                    catch(Exception e)when(UpdateService.IsAssetError(e)){Diagnostics.Record(e,"Firmware update discovery");}
+                    try{if(!UpdateService.CanReuse(Firmware.GetValueOrDefault(edition),Check.Offer))Firmware[edition]=await service.DownloadFirmwareAsync(Check.Offer,edition,lifetime.Token);UnsignedFirmware.Remove(edition);}
+                    catch(Exception e)when(UpdateService.IsAssetError(e)){if(e is UnsignedFirmwareException)UnsignedFirmware.Add(edition);Diagnostics.Record(e,"Firmware update discovery");}
             }
         }
         catch(OperationCanceledException)when(lifetime.IsCancellationRequested){}

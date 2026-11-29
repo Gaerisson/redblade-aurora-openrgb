@@ -5,6 +5,9 @@ using System.Text;
 using System.Text.Json;
 namespace RedBladePlus.Studio;
 
+// Missing or invalid RedBlade+ signature: retrying the same release can never succeed.
+internal sealed class UnsignedFirmwareException(string message):IOException(message);
+
 // ECDSA P-256 signatures for downloaded firmware. Bundled firmware is trusted as
 // part of the Studio executable; any other image must be signed by RedBlade+.
 internal static class FirmwareSignature
@@ -31,6 +34,10 @@ internal static class FirmwareSignature
         using var key=ECDsa.Create();key.ImportFromEncryptedPem(privatePem,password);
         if(key.KeySize!=256)throw new CryptographicException("Signing key must be ECDSA P-256.");
         return Convert.ToBase64String(key.SignData(Message(edition,Release(manifest),bin,manifest),HashAlgorithmName.SHA256,DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
+    }
+    static string PublicKey(string privatePem,string password)
+    {
+        using var key=ECDsa.Create();key.ImportFromEncryptedPem(privatePem,password);return key.ExportSubjectPublicKeyInfoPem();
     }
     internal static bool Verify(string? publicPem,string signature,string edition,byte[] bin,byte[] manifest)
     {
@@ -83,16 +90,23 @@ internal static class FirmwareSignature
                     if(InsideGitCheckout(directory)){Console.Error.WriteLine("Refused: keep the signing key outside any Git checkout.");return 2;}
                     if(File.Exists(privatePath)||File.Exists(publicPath)){Console.Error.WriteLine("Refused: a signing key already exists there.");return 2;}
                     CreatePrivateDirectory(directory);var (privatePem,publicPem)=Generate(password);
-                    WriteNew(privatePath,privatePem);WriteNew(publicPath,publicPem);
+                    WriteNew(privatePath,privatePem);
+                    // Never leave a lone private key: a rerun would then be refused forever.
+                    try{WriteNew(publicPath,publicPem);}catch{File.Delete(privatePath);throw;}
                     Console.WriteLine("Public key: "+publicPath+Environment.NewLine+"Back up the private key offline; it is never needed by Studio users.");return 0;
                 }
                 case "--sign-firmware" when args.Length==6:
                 {
                     string output=args[5];if(File.Exists(output)){Console.Error.WriteLine("Refused: signature already exists.");return 2;}
                     if(password.Length==0){Console.Error.WriteLine($"Set {PasswordVariable} to the signing key password.");return 2;}
-                    string signature;
-                    try{signature=Sign(File.ReadAllText(args[1]),password,args[2],File.ReadAllBytes(args[3]),File.ReadAllBytes(args[4]));}
+                    string edition=args[2];if(edition is not("full" or "core")){Console.Error.WriteLine("Refused: edition must be full or core.");return 2;}
+                    byte[] bin=File.ReadAllBytes(args[3]),manifest=File.ReadAllBytes(args[4]);
+                    // Same image checks as the broker: only a real RedBlade+ image of this edition is signed.
+                    try{FirmwareImage.Validate(bin,manifest,edition);}catch(Exception e)when(e is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException){Console.Error.WriteLine("Refused: not a valid RedBlade+ "+edition+" firmware image and manifest.");return 2;}
+                    string signature,privatePem=File.ReadAllText(args[1]);
+                    try{signature=Sign(privatePem,password,edition,bin,manifest);}
                     catch(CryptographicException){Console.Error.WriteLine("Refused: the signing key password is incorrect, or the key is not an ECDSA P-256 RedBlade+ key.");return 2;}
+                    if(!Verify(PublicKey(privatePem,password),signature,edition,bin,manifest)){Console.Error.WriteLine("Refused: the new signature did not verify.");return 2;}
                     WriteNew(output,signature+"\n");return 0;
                 }
                 case "--verify-firmware-signature" when args.Length==5:
@@ -101,7 +115,7 @@ internal static class FirmwareSignature
                     Console.Error.WriteLine("Usage: --generate-signing-key <dir> | --sign-firmware <private.pem> <full|core> <bin> <manifest> <out.sig> | --verify-firmware-signature <full|core> <bin> <manifest> <sig>");return 2;
             }
         }
-        catch(Exception e)when(e is IOException or UnauthorizedAccessException or CryptographicException or ArgumentException or JsonException or KeyNotFoundException or InvalidDataException)
+        catch(Exception e)when(e is IOException or UnauthorizedAccessException or CryptographicException or ArgumentException or JsonException or KeyNotFoundException or InvalidDataException or InvalidOperationException or FormatException)
         {Console.Error.WriteLine("Refused: "+e.GetType().Name);return 2;}
     }
     // Null until the release public key is committed as Resources/firmware-signing-public.pem.

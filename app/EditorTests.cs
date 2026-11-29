@@ -15,6 +15,9 @@ internal static class EditorTests
             bool rejected=false;try{KeyboardEditing.WithColors(original,invalid);}catch(InvalidDataException){rejected=true;}
             Check(rejected&&ProfileFile.Save(original).SequenceEqual(before),"invalid batch is rejected atomically");
         }
+        // An unsigned release must not invite a retry that can never succeed.
+        Check(StudioForm.LatestFirmwareUnavailable(true).En.Contains("not signed")&&!StudioForm.LatestFirmwareUnavailable(true).En.Contains("retry"),"unsigned latest firmware explains itself");
+        Check(StudioForm.LatestFirmwareUnavailable(false).En.Contains("retry"),"transient failure still suggests a retry");
         // Firmware requirements cover all four onboard profiles, not only the active one.
         var inactive=StudioConfig.Default();inactive.Profiles[2].ReactiveStyle=3;
         Check(StudioForm.MissingFirmwareFeature(inactive,new Version(0,11,0))?.En.Contains("Full 0.12")==true,"inactive profile extended reaction needs Full 0.12");

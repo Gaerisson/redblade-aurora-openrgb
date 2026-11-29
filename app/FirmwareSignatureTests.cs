@@ -28,7 +28,8 @@ internal static class FirmwareSignatureTests
         byte[] small=Encoding.ASCII.GetBytes("abc"),meta=Encoding.ASCII.GetBytes("{}");
         string expected="RedBlade+ firmware signature v1\nfull\nv0.17.0\n"+Convert.ToHexString(SHA256.HashData(small)).ToLowerInvariant()+"\n"+Convert.ToHexString(SHA256.HashData(meta)).ToLowerInvariant()+"\n";
         Check(FirmwareSignature.Message("full","v0.17.0",small,meta).SequenceEqual(Encoding.UTF8.GetBytes(expected)),"exact signed message");
-        Cli(bin,manifest);
+        // The CLI only signs real RedBlade+ images, so it is exercised with the bundled firmware.
+        Cli(Embedded.Read("full.bin"),Embedded.Read("full.manifest.json"));
         Broker(privatePem,publicPem,password);
     }
     static void Broker(string privatePem,string publicPem,string password)
@@ -80,6 +81,18 @@ internal static class FirmwareSignatureTests
             var acl=new DirectoryInfo(keys).GetAccessControl();var me=System.Security.Principal.WindowsIdentity.GetCurrent().User!;
             var rules=acl.GetAccessRules(true,true,typeof(System.Security.Principal.SecurityIdentifier)).Cast<System.Security.AccessControl.FileSystemAccessRule>().ToList();
             Check(acl.AreAccessRulesProtected&&rules.Count>0&&rules.All(r=>r.IdentityReference.Equals(me)),"signing key folder grants access to its owner only");
+            // Inputs are validated before signing; malformed inputs never crash the CLI.
+            Check(FirmwareSignature.RunCli(new[]{"--sign-firmware",privatePath,"xyz",binPath,manifestPath,Path.Combine(root,"edition.sig")},env,key)==2&&!File.Exists(Path.Combine(root,"edition.sig")),"unknown edition refused");
+            string tiny=Path.Combine(root,"tiny.bin");File.WriteAllBytes(tiny,new byte[3]);
+            Check(FirmwareSignature.RunCli(new[]{"--sign-firmware",privatePath,"full",tiny,manifestPath,Path.Combine(root,"tiny.sig")},env,key)==2&&!File.Exists(Path.Combine(root,"tiny.sig")),"invalid firmware image refused");
+            Check(FirmwareSignature.RunCli(new[]{"--sign-firmware",privatePath,"core",binPath,manifestPath,Path.Combine(root,"swap.sig")},env,key)==2,"manifest edition must match the requested edition");
+            string numeric=Path.Combine(root,"numeric.json");File.WriteAllText(numeric,"{\"release\":5}");
+            Check(FirmwareSignature.RunCli(new[]{"--verify-firmware-signature","full",binPath,numeric,sig},env,key)==2,"non-text release does not crash verification");
+            string garbage=Path.Combine(root,"garbage.sig");File.WriteAllText(garbage,"%%%not base64%%%");
+            Check(FirmwareSignature.RunCli(new[]{"--verify-firmware-signature","full",binPath,manifestPath,garbage},env,key)==2,"garbage signature file refused");
+            // A failed generation leaves no lone half of a key pair behind.
+            string broken=Path.Combine(root,"broken");Directory.CreateDirectory(Path.Combine(broken,"firmware-signing-public.pem"));
+            Check(FirmwareSignature.RunCli(new[]{"--generate-signing-key",broken},env,key)==2&&!File.Exists(Path.Combine(broken,"firmware-signing-private.pem")),"failed generation leaves no private key");
         }
         finally{Directory.Delete(root,true);}
     }

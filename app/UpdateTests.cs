@@ -45,10 +45,10 @@ internal static class UpdateTests
         Check(downloaded.Version == new Version(0, 9, 0) && downloaded.Bytes.Length == 65536, "firmware version independent of software");
         Check(FirmwareSignature.Verify(publicKey, downloaded.Signature, "full", downloaded.Bytes, downloaded.Manifest), "downloaded firmware keeps its verified signature");
         var unsignedAssets = new Dictionary<string, UpdateAsset>(preview.Offer!.Assets); unsignedAssets.Remove(sigName);
-        try { await service.DownloadFirmwareAsync(preview.Offer with { Assets = unsignedAssets }, "full"); throw new Exception("unsigned release accepted"); } catch (InvalidDataException) { }
+        try { await service.DownloadFirmwareAsync(preview.Offer with { Assets = unsignedAssets }, "full"); throw new Exception("unsigned release accepted"); } catch (UnsignedFirmwareException) { }
         // Not disposed: it shares (and would dispose) the fake handler still used below.
         var otherKey = new UpdateService(fake, FirmwareSignature.Generate("update-test-password").PublicPem);
-        try { await otherKey.DownloadFirmwareAsync(preview.Offer!, "full"); throw new Exception("foreign signature accepted"); } catch (InvalidDataException) { }
+        try { await otherKey.DownloadFirmwareAsync(preview.Offer!, "full"); throw new Exception("foreign signature accepted"); } catch (UnsignedFirmwareException) { }
         // Periodic checks must not download the same verified assets again.
         Check(UpdateService.CanReuse(downloaded, preview.Offer!), "cached firmware reused");
         Check(!UpdateService.CanReuse((DownloadedFirmware?)null, preview.Offer!), "missing firmware cache downloads");

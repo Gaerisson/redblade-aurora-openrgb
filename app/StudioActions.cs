@@ -79,7 +79,7 @@ internal sealed partial class StudioForm
         {
             if(updates==null)throw new InvalidOperationException("Update service is unavailable.");
             if(!updates.Firmware.ContainsKey(edition))await updates.Refresh();
-            if(!updates.Firmware.TryGetValue(edition,out var image))throw new IOException(T("Latest firmware could not be verified. Select the bundled firmware or retry.","Le dernier firmware n’a pas pu être vérifié. Choisissez la version incluse ou réessayez."));
+            if(!updates.Firmware.TryGetValue(edition,out var image)){var (en,fr)=LatestFirmwareUnavailable(updates.UnsignedFirmware.Contains(edition));throw new IOException(T(en,fr));}
             request.FirmwareBase64=Convert.ToBase64String(image.Bytes);request.FirmwareManifestBase64=Convert.ToBase64String(image.Manifest);request.FirmwareSha256=image.Sha256;request.FirmwareSignature=image.Signature;
         }
         return request;
@@ -90,6 +90,9 @@ internal sealed partial class StudioForm
         if(connection!="connected"||!generation.HasValue)throw new InvalidOperationException(T("Connect the keyboard and install Full 0.9 or later before applying settings.","Connectez le clavier et installez Full 0.9 ou ultérieur pour appliquer les réglages."));
         if(MissingFirmwareFeature(config,installedVersion) is var (en,fr))throw new InvalidOperationException(T(en,fr));
     }
+    internal static (string En,string Fr) LatestFirmwareUnavailable(bool unsigned)=>unsigned
+        ?("This release's firmware is not signed by RedBlade+. Select the bundled firmware.","Le firmware de cette version n’est pas signé par RedBlade+. Choisissez la version incluse.")
+        :("Latest firmware could not be verified. Select the bundled firmware or retry.","Le dernier firmware n’a pas pu être vérifié. Choisissez la version incluse ou réessayez.");
     // All four profiles are written on Save; the worker refuses any profile the firmware cannot hold.
     internal static (string En,string Fr)? MissingFirmwareFeature(StudioConfig config,Version? installed)
     {

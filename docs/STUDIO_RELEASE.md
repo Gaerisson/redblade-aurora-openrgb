@@ -16,7 +16,7 @@ One-time key setup, by the maintainer only. Keep the private key outside any Git
 
 ```powershell
 # Password of 12+ characters, typed without echo; set it the same way before each signing session.
-$secret = Read-Host -AsSecureString; $env:REDBLADE_SIGNING_KEY_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret))
+$secret = Read-Host -AsSecureString; $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret); $env:REDBLADE_SIGNING_KEY_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr); [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
 # Studio is a GUI executable: wait for it and check its exit code (0 = success).
 function Invoke-Studio { $p = Start-Process app/publish/RedBladePlus-Studio.exe -ArgumentList $args -Wait -NoNewWindow -PassThru; if ($p.ExitCode) { throw "Studio refused (exit $($p.ExitCode))" } }
 Invoke-Studio --generate-signing-key "$env:USERPROFILE/redblade-signing"
@@ -28,6 +28,8 @@ Commit the public key, then rebuild Studio. For each release, sign both BINs aft
 ```powershell
 Invoke-Studio --sign-firmware "$env:USERPROFILE/redblade-signing/firmware-signing-private.pem" full dist/redblade-fs-aurora-via.bin dist/manifest.json dist/redblade-fs-aurora-via.bin.sig
 Invoke-Studio --sign-firmware "$env:USERPROFILE/redblade-signing/firmware-signing-private.pem" core dist/redblade-fs-openrgb-core.bin dist/manifest-core.json dist/redblade-fs-openrgb-core.bin.sig
+# Clear the password from this session (and its child processes) when done.
+Remove-Item Env:REDBLADE_SIGNING_KEY_PASSWORD
 ```
 
 The packager refuses to run without both `.sig` files. It checks them with the released executable (`--verify-firmware-signature`), copies them next to the BINs and lists them in `SHA256SUMS`. Upload them with the other assets. Releases published before signing (up to v0.16.0) have no signature, so their downloaded firmware is refused and the bundled firmware is used instead. Losing the private key means generating a new pair and shipping a Studio with the new public key.
